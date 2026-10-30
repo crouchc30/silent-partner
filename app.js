@@ -8,7 +8,6 @@
  * Everything is stored in this browser (localStorage). Nothing leaves the device.
  */
 
-const STORE_KEY = "silentPartner.v1";
 const STEP_MONTHS = { monthly: 1, quarterly: 3, annual: 12 };
 const DEFAULT_CATS = ["Inventory", "Supplies", "Rent", "Payroll", "Printing", "Taxes", "Software", "Insurance", "Donations", "Other"];
 
@@ -50,55 +49,10 @@ function esc(s) {
 }
 function hasAmount(r) { return r.amount !== null && r.amount !== "" && !isNaN(r.amount); }
 
-// ---------- sample business: the Scot Shop (invented data from the harness) ----------
-function demoState() {
-  const L = (id, date, vendor, desc, cat, amount, status, due, note = "", ok = true, added = "2026-10-01") =>
-    ({ id, date, vendor, desc, cat, amount, status, due, note, ok, added });
-  return {
-    demo: true,
-    settings: {
-      name: "Scot Shop", type: "Nonprofit-supporting shop",
-      goal: "a year-end gift to the high school Sports Club",
-      reserve: 1500, horizon: 120, caution: 75, big: 1000, dupDays: 3,
-      categories: ["Inventory", "Supplies", "Printing", "Taxes", "Software", "Insurance", "Donations", "Other"],
-    },
-    ledger: [
-      L(1, "2026-08-04", "Custom Ink", "Back-to-school tees (200)", "Inventory", 1180, "paid", ""),
-      L(2, "2026-08-11", "Square", "POS subscription - August", "Software", 69, "paid", ""),
-      L(3, "2026-08-22", "Michaels", "Vinyl + transfer paper", "Supplies", 54.12, "paid", ""),
-      L(4, "2026-09-02", "Lexington Signs", "Window banner - football season", "Printing", 145, "paid", ""),
-      L(5, "2026-09-11", "Square", "POS subscription - September", "Software", 69, "paid", ""),
-      L(6, "2026-09-18", "Custom Ink", "Hoodies restock (80)", "Inventory", 1720, "paid", ""),
-      L(7, "2026-09-30", "Walmart", "Bags + tissue paper", "Supplies", 31.48, "paid", ""),
-      L(8, "2026-10-05", "Rockbridge Embroidery", "Coaches polos (24)", "Inventory", 612, "unpaid", "2026-11-05"),
-      L(9, "2026-10-11", "Square", "POS subscription - October", "Software", 69, "paid", ""),
-      L(10, "2026-10-12", "Michaels", "Design partner's run - vinyl + paper", "Supplies", 86.4, "paid", "", "", true, "2026-10-19"),
-      L(11, "2026-10-17", "Walmart", "Bags + tissue paper", "Supplies", 23.17, "paid", "", "", true, "2026-10-19"),
-      L(12, "", "Custom Ink", "Homecoming tees", "Inventory", 1240, "unpaid", "2026-11-01", "No order date written on the list", false, "2026-10-19"),
-      L(13, "", "Sales tax", "Q3 sales tax payment", "Taxes", 612, "unpaid", "2026-10-20", "No date written. Is it still unpaid? (due 10/20)", false, "2026-10-19"),
-      L(14, "", "", "Window letters (\"lettering guy\", ask design partner)", "Printing", null, "", "", "Amount smudged (looks like $1?5). Vendor, date, and paid/unpaid not written", false, "2026-10-19"),
-      L(15, "2026-10-12", "Michaels", "Adhesive vinyl (2) + heat transfer paper + weeding tool set", "Supplies", 86.4, "paid", "", "", false, "2026-10-19"),
-      L(16, "2026-10-16", "Blue Ridge Sportswear", "Basketball warm-up sets (30) - 50% deposit (invoice BR-2291)", "Inventory", 850, "unpaid", "2026-12-01", "", true, "2026-10-19"),
-    ],
-    nextId: 17,
-    cash: [
-      { date: "2026-09-30", balance: 8410 },
-      { date: "2026-10-16", balance: 9200 },
-    ],
-    sales: [
-      ["2026-08-29", 380], ["2026-09-05", 455], ["2026-09-12", 610], ["2026-09-19", 340],
-      ["2026-09-26", 395], ["2026-10-03", 410], ["2026-10-10", 365], ["2026-10-17", 405],
-    ].map(([week, net]) => ({ week, net })),
-    recurring: [
-      { id: 1, name: "POS subscription (Square)", cat: "Software", amount: 69, due: "2026-11-11", freq: "monthly", notes: "" },
-      { id: 2, name: "Virginia sales tax (quarterly)", cat: "Taxes", amount: 1300, due: "2027-01-20", freq: "quarterly", notes: "Estimate. Q4 is the holiday quarter" },
-      { id: 3, name: "Spring warm-up order", cat: "Inventory", amount: 2100, due: "2027-01-15", freq: "annual", notes: "Placed every January for spring sports" },
-      { id: 4, name: "Business insurance", cat: "Insurance", amount: 450, due: "2027-02-01", freq: "annual", notes: "" },
-      { id: 5, name: "Website + domain", cat: "Software", amount: 96, due: "2027-03-14", freq: "annual", notes: "" },
-    ],
-    nextRecId: 6,
-  };
-}
+// ---------- sample business: the Scot Shop ----------
+// The demo numbers used to live here in plain text. They now ship sealed in demo-vault.js and are
+// decrypted only when someone enters the shared password. Nothing readable without it.
+let pristineDemo = null; // a clean copy of the demo, kept in memory after unlocking
 
 function freshState() {
   return {
@@ -146,6 +100,15 @@ async function openVault(password, vault) {
 }
 function storedVault() {
   try { return JSON.parse(localStorage.getItem(VAULT_KEY)); } catch { return null; }
+}
+
+// The shared Scot Shop demo ships sealed in demo-vault.js. Everyone with the link opens it with
+// the same password, which is typed and never stored. Capitalisation and stray spaces are
+// forgiven, because this password gets read aloud and texted around.
+function normalizeShared(pw) { return String(pw || "").trim().toLowerCase(); }
+async function openSharedDemo(password) {
+  if (typeof DEMO_VAULT === "undefined") throw new Error("demo vault not loaded");
+  return openVault(normalizeShared(password), DEMO_VAULT);
 }
 
 function save() {
@@ -795,8 +758,10 @@ $("#ledgerCsv").addEventListener("change", e => readFile(e.target, text => {
 }));
 
 $("#loadDemo").addEventListener("click", () => {
+  if (!pristineDemo) return toast("The demo opens only with the shared password.");
   if (!confirm("Replace everything here with the Scot Shop demo?")) return;
-  state = demoState(); save(); resetExpenseForm(); renderAll(); showTab("home"); toast("Demo loaded");
+  state = JSON.parse(JSON.stringify(pristineDemo));
+  save(); resetExpenseForm(); renderAll(); showTab("home"); toast("Demo loaded");
 });
 function startFresh() {
   if (!confirm("Clear the demo and start with your own business? (Download a backup first if you want to keep anything.)")) return;
@@ -829,36 +794,40 @@ $("#unlockForm").addEventListener("submit", async e => {
   e.preventDefault();
   const btn = e.target.querySelector("button[type=submit]");
   btn.disabled = true; btn.textContent = "Unlocking…"; $("#unlockErr").textContent = "";
-  try {
-    const opened = await openVault($("#unlockPw").value, storedVault());
-    session = { key: opened.key, salt: opened.salt };
-    state = opened.state;
-    $("#unlockPw").value = "";
-    enterApp();
-  } catch {
+  const typed = $("#unlockPw").value;
+  const mine = storedVault();
+  let opened = null;
+
+  // This device's own books come first, so anything already entered here survives.
+  if (mine) {
+    for (const pw of [typed, normalizeShared(typed)]) {
+      try { opened = await openVault(pw, mine); break; } catch { /* try the next one */ }
+    }
+  }
+  // Otherwise fall back to the shared demo that ships with the site.
+  let seeded = false;
+  if (!opened) {
+    try { opened = await openSharedDemo(typed); seeded = true; } catch { /* wrong password */ }
+  }
+
+  if (!opened) {
     $("#unlockErr").textContent = "That password didn't work. Try again.";
     btn.disabled = false; btn.textContent = "Unlock";
     $("#unlockPw").select();
+    return;
   }
-});
 
-$("#setupForm").addEventListener("submit", async e => {
-  e.preventDefault();
-  const pw = $("#setupPw").value;
-  if (pw.length < 8) return ($("#setupErr").textContent = "Use at least 8 characters.");
-  if (pw !== $("#setupPw2").value) return ($("#setupErr").textContent = "The passwords don't match.");
-  const start = document.querySelector("input[name=start]:checked").value;
-  if (start === "legacy") {
-    try { state = JSON.parse(localStorage.getItem(STORE_KEY)); } catch { state = null; }
-  }
-  if (!state) state = start === "demo" ? demoState() : freshState();
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  session = { key: await deriveKey(pw, salt), salt };
-  await save();
-  localStorage.removeItem(STORE_KEY); // the old unencrypted copy, if there was one
-  $("#setupPw").value = $("#setupPw2").value = "";
+  session = { key: opened.key, salt: opened.salt };
+  state = opened.state;
+  // Keep a clean copy of the demo so "Load Scot Shop demo" can put things back later. Key
+  // stretching is deliberately slow, so reuse what we just decrypted rather than redoing it.
+  if (seeded) pristineDemo = JSON.parse(JSON.stringify(opened.state));
+  else { try { pristineDemo = (await openSharedDemo(typed)).state; } catch { /* their own password */ } }
+  if (seeded) await save(); // store it on this device so edits survive a refresh
+
+  $("#unlockPw").value = "";
+  btn.disabled = false; btn.textContent = "Unlock";
   enterApp();
-  if (start === "fresh") { showTab("settings"); toast("Fill in your business, then add your bank balance and bills"); }
 });
 
 $("#forgotBtn").addEventListener("click", () => {
@@ -873,15 +842,8 @@ $("#forgotBtn").addEventListener("click", () => {
     $("#noCrypto").classList.remove("hidden");
     return;
   }
-  if (storedVault()) {
-    $("#unlockForm").classList.remove("hidden");
-    $("#unlockPw").focus();
-  } else {
-    if (localStorage.getItem(STORE_KEY)) {
-      $("#legacyOpt").classList.remove("hidden");
-      $("#legacyOpt input").checked = true;
-    }
-    $("#setupForm").classList.remove("hidden");
-    $("#setupPw").focus();
-  }
+  // One door for everybody: the shared password opens the demo, and a returning visitor's own
+  // books on this device open with whatever password sealed them.
+  $("#unlockForm").classList.remove("hidden");
+  $("#unlockPw").focus();
 })();

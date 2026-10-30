@@ -19,19 +19,39 @@ The owner makes every decision. The site organizes, flags, and recommends.
 
 ## Privacy
 
-- Each person creates their own password. Their data is encrypted with it (AES-256, PBKDF2) and
-  stored only in their own browser. Nothing is uploaded anywhere.
-- Anyone who opens the site sees only the lock screen. Nobody can see anyone else's numbers.
-- It locks itself after 15 minutes without use. Forgotten passwords can't be recovered, so
-  download a (locked) backup from Settings now and then.
+- **One shared password opens the Scot Shop demo.** The demo numbers ship encrypted in
+  `demo-vault.js` (AES-256-GCM, key stretched with PBKDF2-SHA256, 310k rounds). They are not
+  readable in the source. Without the password there is nothing on the page to read.
+- Anything a visitor types afterwards is encrypted with that same password and stored **only in
+  their own browser**. Nothing is uploaded, and no visitor can see another visitor's numbers.
+- The site locks itself after 15 minutes without use.
+- The page is marked `noindex` and `robots.txt` blocks crawlers, so it stays link-only.
+
+**What the password does and does not do.** It is a door, not a vault. The shared password is a
+single short word that several people know, and the encrypted file is served to anyone who loads
+the page — so someone determined, with the file in hand, can guess at it offline. That is an
+acceptable trade for invented demo data. **Do not put real Scot Shop figures into the hosted
+copy.** Real books belong on one machine, under a long password nobody else has.
 
 ## How to open it
 
 Download or clone this repository and open `index.html` in Chrome, Safari, Edge, or Firefox.
-There's nothing to install.
+There's nothing to install. Enter the shared password at the lock screen.
 
-To try it with sample numbers, pick **The Scot Shop demo** when you create a password.
 All Scot Shop figures are invented sample data.
+
+## Changing the demo data
+
+The demo lives encrypted, so unlock it, edit it, and seal it again:
+
+```
+node tools/seal-demo.mjs unseal   # writes demo-plain.json
+# edit demo-plain.json
+node tools/seal-demo.mjs seal     # rewrites demo-vault.js and verifies it reopens
+```
+
+Both steps ask for the shared password. `demo-plain.json` is gitignored — keep it that way, and
+never upload it to the web server, or the encryption is pointless.
 
 ## Files
 
@@ -39,5 +59,8 @@ All Scot Shop figures are invented sample data.
 |---|---|
 | `index.html` | The pages |
 | `app.js` | Everything the site does, including the forecast math and encryption |
+| `demo-vault.js` | The Scot Shop demo, encrypted. Unreadable without the shared password |
 | `styles.css` | The look |
 | `_headers` | Security settings used if the site is hosted on Netlify or Cloudflare Pages |
+| `robots.txt` | Keeps the site out of search results |
+| `tools/seal-demo.mjs` | Unseals and re-seals the demo data when the numbers change |

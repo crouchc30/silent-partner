@@ -1,3 +1,4 @@
 .DS_Store
 *.csv
 *backup*.json
+demo-plain.json

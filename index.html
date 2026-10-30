@@ -16,27 +16,12 @@
       <h1>Silent Partner</h1>
 
       <form id="unlockForm" class="hidden">
-        <p class="muted">Your books are locked. Enter your password to open them.</p>
+        <p class="muted">This site is locked. Enter the password you were given to open the Scot Shop demo.</p>
         <label>Password <input type="password" id="unlockPw" autocomplete="current-password" required></label>
         <button class="primary wide" type="submit">Unlock</button>
         <div class="lock-error" id="unlockErr"></div>
-        <button type="button" class="link small-link" id="forgotBtn">Forgot your password?</button>
-      </form>
-
-      <form id="setupForm" class="hidden">
-        <p class="muted">Create a password to lock your books. Your numbers are encrypted with it and never leave this device. Nobody else can see them, not even the people who built this site.</p>
-        <label>Create a password <input type="password" id="setupPw" autocomplete="new-password" minlength="8" required>
-          <span class="hint">At least 8 characters. A short sentence is easy to remember and hard to guess.</span></label>
-        <label>Type it again <input type="password" id="setupPw2" autocomplete="new-password" required></label>
-        <fieldset id="setupStart">
-          <legend>Start with</legend>
-          <label class="check hidden" id="legacyOpt"><input type="radio" name="start" value="legacy"> What's already on this device</label>
-          <label class="check"><input type="radio" name="start" value="fresh" checked> My own business (blank)</label>
-          <label class="check"><input type="radio" name="start" value="demo"> The Scot Shop demo (sample numbers)</label>
-        </fieldset>
-        <div class="callout warn">If you forget this password, your data <strong>can't be recovered</strong> by anyone. Download a backup from Settings now and then.</div>
-        <button class="primary wide" type="submit">Lock and continue</button>
-        <div class="lock-error" id="setupErr"></div>
+        <p class="hint">The numbers behind this page are encrypted. Without the password there is nothing here to read.</p>
+        <button type="button" class="link small-link" id="forgotBtn">Having trouble? Start this device over</button>
       </form>
 
       <div id="noCrypto" class="hidden callout bad">This browser can't encrypt your data here. Open the site from its https:// link in a current version of Chrome, Safari, Edge, or Firefox.</div>
@@ -127,7 +112,7 @@
         <form id="expenseForm" class="form-grid">
           <input type="hidden" id="exId">
           <label>Date <input type="date" id="exDate"></label>
-          <label>Who was paid? <input type="text" id="exVendor" list="vendorList" placeholder="Custom Ink"></label>
+          <label>Who was paid? <input type="text" id="exVendor" list="vendorList" placeholder="Store or supplier"></label>
           <label class="span2">What was it? <input type="text" id="exDesc" placeholder="Homecoming tees (200)"></label>
           <label>Category <select id="exCat"></select></label>
           <label>Amount ($) <input type="number" id="exAmount" step="0.01" min="0" placeholder="0.00"></label>
@@ -331,6 +316,7 @@
 
   <div id="toast" class="toast hidden"></div>
   <footer>Silent Partner · ENT 1000 prototype · It drafts and flags; you make every decision. It never moves money or sends messages.</footer>
+  <script src="demo-vault.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
