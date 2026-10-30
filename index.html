@@ -16,7 +16,7 @@
       <h1>Silent Partner</h1>
 
       <form id="unlockForm" class="hidden">
-        <p class="muted">This site is locked. Enter the password you were given to open the Scot Shop demo.</p>
+        <p class="muted">This site is locked. Enter the password you were given to open the Scot Shop books.</p>
         <label>Password <input type="password" id="unlockPw" autocomplete="current-password" required></label>
         <button class="primary wide" type="submit">Unlock</button>
         <div class="lock-error" id="unlockErr"></div>
@@ -39,6 +39,8 @@
     <nav id="nav">
       <button data-tab="home" class="active">Home</button>
       <button data-tab="afford">Can we afford it?</button>
+      <button data-tab="club">Sports Club check</button>
+      <button data-tab="mgmt">Management checks</button>
       <button data-tab="expenses">Expenses</button>
       <button data-tab="money">Bills &amp; sales</button>
       <button data-tab="update">Weekly update</button>
@@ -50,7 +52,12 @@
 
   <div id="demoBanner" class="banner hidden">
     You're looking at the <strong>Scot Shop demo</strong>. All numbers are invented sample data.
-    <button class="link" id="startFreshBanner">Set up my own business →</button>
+    <button class="link" id="startFreshBanner">Start with blank books →</button>
+  </div>
+
+  <div id="sharedPwBanner" class="banner hidden">
+    These books are still locked with the <strong>shared password</strong>, which everyone who has the link knows.
+    Before you type in real numbers, <button class="link" data-goto="settings">set a password only you know →</button>
   </div>
 
   <main>
@@ -102,6 +109,50 @@
         </form>
       </div>
       <div id="affordResult"></div>
+    </section>
+
+    <!-- YEAR-END: SPORTS CLUB -->
+    <section id="tab-club" class="tab">
+      <div class="card">
+        <h2>End-of-year distribution: the Sports Club</h2>
+        <p class="muted">The Sports Club owns the shop, so this isn't a donation, it's their share of the year.
+          Before the check is written, two things come off the top: next year's opening inventory, and the
+          management checks. What's left is the Sports Club's.</p>
+        <form id="clubForm" class="form-grid">
+          <label>Set aside to buy next year's inventory ($)
+            <input type="number" id="clubInv" step="100" min="0">
+            <span class="hint">The shop has to be able to open next season without borrowing.</span>
+          </label>
+          <label>Management's share of what's left (%)
+            <input type="number" id="clubPct" step="1" min="0" max="100">
+            <span class="hint">The year-end checks for you and the rest of management.</span>
+          </label>
+          <div class="span2 actions"><button class="primary" type="submit">Save and recalculate</button></div>
+        </form>
+      </div>
+      <div id="clubResult"></div>
+    </section>
+
+    <!-- YEAR-END: MANAGEMENT -->
+    <section id="tab-mgmt" class="tab">
+      <div class="card">
+        <h2>End-of-year distribution: management</h2>
+        <p class="muted">The management pool is set on the <button type="button" class="link" data-goto="club">Sports Club check</button>
+          page. This page splits that pool between the people who get a check.</p>
+        <div id="mgmtPoolBox"></div>
+      </div>
+      <div class="card">
+        <h2>Who gets a check?</h2>
+        <p class="muted">Leave every share blank to split the pool evenly. Otherwise shares are weighted,
+          so 60 and 40 splits it 60/40, and so does 6 and 4.</p>
+        <form id="mgmtForm" class="row-form">
+          <label>Name <input type="text" id="mgmtName" required placeholder="Store manager"></label>
+          <label>Share (optional) <input type="number" id="mgmtShare" step="1" min="0" placeholder="even"></label>
+          <button class="primary" type="submit">Add person</button>
+        </form>
+        <div class="table-wrap"><table id="mgmtTable"></table></div>
+      </div>
+      <div id="mgmtResult"></div>
     </section>
 
     <!-- EXPENSES -->
@@ -316,6 +367,7 @@
 
   <div id="toast" class="toast hidden"></div>
   <footer>Silent Partner · ENT 1000 prototype · It drafts and flags; you make every decision. It never moves money or sends messages.</footer>
+  <script src="blank-vault.js"></script>
   <script src="demo-vault.js"></script>
   <script src="app.js"></script>
 </body>
