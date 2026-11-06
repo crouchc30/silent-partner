@@ -18,6 +18,9 @@ Claudia Ramirez. It's based on our interviews with local businesses, especially 
 - **Bills & sales:** bank balance, weekly sales (POS spreadsheet import), and repeat bills
 - **Weekly update:** a plain-language text summary to copy. Nothing is ever sent automatically
 - **Pricing:** shows whether a product still makes money once the owner pays themselves
+- **Keeping the books:** optionally saves every change to a private GitHub repository, so the
+  books survive the computer and follow you to another device. Off until you set it up; see
+  [SETUP-SYNC.md](SETUP-SYNC.md)
 
 The owner makes every decision. The site organizes, flags, and recommends.
 
@@ -30,6 +33,7 @@ The owner makes every decision. The site organizes, flags, and recommends.
   from Settings when someone wants the walkthrough.
 - Anything a visitor types afterwards is encrypted with that same password and stored **only in
   their own browser**. Nothing is uploaded, and no visitor can see another visitor's numbers.
+  That stays true unless the owner deliberately turns on saving to GitHub, below.
 - The site locks itself after 15 minutes without use.
 - The page is marked `noindex` and `robots.txt` blocks crawlers, so it stays link-only.
 
@@ -47,6 +51,37 @@ computer can open the books.
 password, one long phrase nobody else has. Until that happens the site says so in a banner on
 every page. After that, the shared word no longer opens those books, and a backup downloaded
 beforehand still needs the old one.
+
+## Keeping the books: saving to GitHub
+
+Everything above lives in one browser on one machine, which is private but fragile: clear the
+browser, switch to the shop iPad, or hand the shop over to the next manager, and it's gone.
+
+Settings → **Keeping your books** turns on saving to a **private** GitHub repository. After every
+change the same sealed file is written there through the GitHub API, using a fine-grained token
+with write access to that one repository and nothing else. Every save is a commit, so the
+repository doubles as an undo history nobody has to maintain. Full instructions, including how to
+confirm it actually worked: **[SETUP-SYNC.md](SETUP-SYNC.md)**.
+
+What the repository can see: the ciphertext, the salt, the iv, and the time each save was made
+and from which device. Not the password, which never leaves the browser, and not one number.
+
+Two people can work at once. The books are merged row by row rather than file over file, so
+nobody's entries get wiped by whoever saved second: both sides' rows are kept, the later edit
+wins a genuine clash, and a deleted row stays deleted instead of coming back from the other
+device. `node tools/sync-selftest.mjs` and `node tools/sync-roundtrip.mjs` are the proof; both
+exit 0 when every case passes.
+
+**Two things to know before turning it on.**
+
+The site refuses to sync books that still use the shared password, on purpose. A short word
+several people know is a fine door while the books sit in one browser. Once the sealed file is on
+a server, it can be guessed at offline by anyone who gets a copy. Set your own password first.
+
+The token is kept in the browser, because the page has to reach the repository before anyone has
+unlocked anything. Whoever can use that computer can therefore write to that one private
+repository, though they still can't read a number without the password. On a shared machine,
+press **Stop saving to GitHub** when you're done.
 
 ## How to open it
 
@@ -86,6 +121,8 @@ cushion, the window, the categories), edit `blankBooks()` in that script and run
 |---|---|
 | `index.html` | The pages |
 | `app.js` | Everything the site does, including the forecast math and encryption |
+| `merge.js` | Combining two devices' books without losing either one's entries |
+| `sync.js` | Reading and writing the sealed file in the private GitHub repository |
 | `blank-vault.js` | Empty Scot Shop books, encrypted. This is what the link opens |
 | `demo-vault.js` | The sample-number demo, encrypted. Loads from Settings |
 | `styles.css` | The look |
@@ -93,3 +130,6 @@ cushion, the window, the categories), edit `blankBooks()` in that script and run
 | `robots.txt` | Keeps the site out of search results |
 | `tools/seal-demo.mjs` | Unseals and re-seals the demo data when the numbers change |
 | `tools/seal-blank.mjs` | Rebuilds the blank books, and verifies they're empty before shipping |
+| `tools/sync-selftest.mjs` | The merge rules, 21 cases |
+| `tools/sync-roundtrip.mjs` | Two devices against a stand-in GitHub, 17 cases |
+| `SETUP-SYNC.md` | How to set up saving to GitHub, and how to tell it worked |

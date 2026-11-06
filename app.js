@@ -57,6 +57,27 @@ function esc(s) {
 }
 function hasAmount(r) { return r.amount !== null && r.amount !== "" && !isNaN(r.amount); }
 
+// ---------- row identity, so two devices' books can be merged ----------
+// Every row created from here on carries a uid of its own and the moment it was last touched.
+// merge.js uses both: the uid to recognise the same row arriving from another device, the
+// timestamp to settle it when the row was edited in two places. Rows written before sync existed
+// are deliberately left alone: giving them uids now would stop them matching the other device's
+// copy of the very same row, and they'd double up.
+function newUid() {
+  const b = crypto.getRandomValues(new Uint8Array(8));
+  return Array.from(b).map(x => x.toString(16).padStart(2, "0")).join("");
+}
+function stamp(row) { row.touched = new Date().toISOString(); return row; }
+function fresh(row) { row.uid = newUid(); return stamp(row); }
+
+// Deleting leaves a marker behind. Without one, the other device still has the row and would
+// hand it straight back the next time the books are merged.
+function bury(collection, row) {
+  if (!row) return;
+  if (!state.deleted) state.deleted = {};
+  state.deleted[SPMerge.keyOf(collection, row)] = new Date().toISOString();
+}
+
 // ---------- sample business: the Scot Shop ----------
 // The demo numbers used to live here in plain text. They now ship sealed in demo-vault.js and are
 // decrypted only when someone enters the shared password. Nothing readable without it.
@@ -70,7 +91,7 @@ function freshState() {
       big: 1000, dupDays: 3, categories: DEFAULT_CATS.slice(), nextYearInv: 0, mgmtPct: 0,
     },
     ledger: [], nextId: 1, cash: [], sales: [], recurring: [], nextRecId: 1,
-    mgmt: [], nextMgmtId: 1,
+    mgmt: [], nextMgmtId: 1, deleted: {},
   };
 }
 
@@ -83,6 +104,7 @@ function normalizeState(st) {
   if (!Array.isArray(s.categories) || !s.categories.length) s.categories = DEFAULT_CATS.slice();
   if (!Array.isArray(st.mgmt)) st.mgmt = [];
   if (!st.nextMgmtId) st.nextMgmtId = st.mgmt.reduce((m, p) => Math.max(m, p.id || 0), 0) + 1;
+  if (!st.deleted || typeof st.deleted !== "object") st.deleted = {};
   return st;
 }
 
@@ -157,10 +179,18 @@ function save() {
   const snapshot = JSON.parse(JSON.stringify(state));
   const { key, salt } = session;
   saving = saving.then(() => sealVault(key, salt, snapshot))
-    .then(v => localStorage.setItem(VAULT_KEY, JSON.stringify(v)))
+    .then(v => {
+      // The time goes on the outside of the vault, in the clear. Merging needs to know which of
+      // two sealed files is the newer one without opening either.
+      v.savedAt = new Date().toISOString();
+      localStorage.setItem(VAULT_KEY, JSON.stringify(v));
+      if (window.SPSync && SPSync.isOn()) SPSync.schedulePush();
+    })
     .catch(() => toast("Couldn't save. Is this browser's storage full?"));
   return saving;
 }
+
+function localSavedAt() { const v = storedVault(); return (v && v.savedAt) || ""; }
 
 async function lockNow() {
   await saving;
@@ -595,6 +625,7 @@ function renderSettings() {
   $("#setName").value = s.name; $("#setType").value = s.type; $("#setGoal").value = s.goal || "";
   $("#setReserve").value = s.reserve; $("#setHorizon").value = s.horizon; $("#setCaution").value = s.caution;
   $("#setBig").value = s.big; $("#setCats").value = s.categories.join(", ");
+  renderSyncSettings();
 }
 
 function renderAll() {
@@ -703,20 +734,33 @@ document.addEventListener("click", e => {
   if (d.edit) return editExpense(Number(d.edit));
   if (d.ok) {
     const r = state.ledger.find(x => x.id === Number(d.ok));
-    r.ok = true; r.note = ""; save(); renderAll(); return toast(`#${r.id} confirmed`);
+    r.ok = true; r.note = ""; stamp(r); save(); renderAll(); return toast(`#${r.id} confirmed`);
   }
   if (d.paid) {
     const r = state.ledger.find(x => x.id === Number(d.paid));
-    r.status = "paid"; if (!r.date) r.date = todayISO(); save(); renderAll(); return toast(`#${r.id} marked paid`);
+    r.status = "paid"; if (!r.date) r.date = todayISO(); stamp(r); save(); renderAll(); return toast(`#${r.id} marked paid`);
   }
   if (d.del) {
     if (!confirm("Delete this expense?")) return;
+    bury("ledger", state.ledger.find(x => x.id === Number(d.del)));
     state.ledger = state.ledger.filter(x => x.id !== Number(d.del)); save(); renderAll(); return;
   }
-  if (d.delcash) { state.cash = state.cash.filter(c => c.date !== d.delcash); save(); renderAll(); return; }
-  if (d.delsale) { state.sales = state.sales.filter(s => s.week !== d.delsale); save(); renderAll(); return; }
-  if (d.delrec) { state.recurring = state.recurring.filter(r => r.id !== Number(d.delrec)); save(); renderAll(); return; }
-  if (d.delmgmt) { state.mgmt = state.mgmt.filter(p => p.id !== Number(d.delmgmt)); save(); renderAll(); return; }
+  if (d.delcash) {
+    bury("cash", state.cash.find(c => c.date === d.delcash));
+    state.cash = state.cash.filter(c => c.date !== d.delcash); save(); renderAll(); return;
+  }
+  if (d.delsale) {
+    bury("sales", state.sales.find(s => s.week === d.delsale));
+    state.sales = state.sales.filter(s => s.week !== d.delsale); save(); renderAll(); return;
+  }
+  if (d.delrec) {
+    bury("recurring", state.recurring.find(r => r.id === Number(d.delrec)));
+    state.recurring = state.recurring.filter(r => r.id !== Number(d.delrec)); save(); renderAll(); return;
+  }
+  if (d.delmgmt) {
+    bury("mgmt", state.mgmt.find(p => p.id === Number(d.delmgmt)));
+    state.mgmt = state.mgmt.filter(p => p.id !== Number(d.delmgmt)); save(); renderAll(); return;
+  }
 });
 
 $("#clubForm").addEventListener("submit", e => {
@@ -731,7 +775,7 @@ $("#mgmtForm").addEventListener("submit", e => {
   e.preventDefault();
   const name = $("#mgmtName").value.trim();
   if (!name) return toast("Add a name first");
-  state.mgmt.push({ id: state.nextMgmtId++, name, share: num($("#mgmtShare").value) ?? "" });
+  state.mgmt.push(fresh({ id: state.nextMgmtId++, name, share: num($("#mgmtShare").value) ?? "" }));
   save(); e.target.reset(); renderAll(); toast(`${name} added`);
 });
 
@@ -767,20 +811,21 @@ $("#expenseForm").addEventListener("submit", e => {
     const r = state.ledger.find(x => x.id === id);
     // An edit means a fresh look: the guard re-checks it and the owner confirms again.
     Object.assign(r, row, { ok: false });
+    stamp(r);
     if (!flagsFor(r).length) r.ok = true;
     toast(`#${id} updated`);
   } else {
-    const r = { id: state.nextId++, ...row, ok: false, added: todayISO() };
+    const r = fresh({ id: state.nextId++, ...row, ok: false, added: todayISO() });
     state.ledger.push(r);
     const flags = flagsFor(r);
     if (!flags.length) r.ok = true;
     if ($("#exDeposit").checked) {
       const bal = num($("#exBalance").value);
-      const fu = {
+      const fu = fresh({
         id: state.nextId++, date: row.date, vendor: row.vendor, desc: `Remaining balance${row.desc ? " for " + row.desc : ""}`,
         cat: row.cat, amount: bal, status: "unpaid", due: $("#exBalanceDue").value,
         note: bal === null ? "Remaining balance not entered" : "", ok: false, added: todayISO(),
-      };
+      });
       state.ledger.push(fu);
       if (!flagsFor(fu).length) fu.ok = true;
     }
@@ -793,13 +838,13 @@ $("#filterStatus").addEventListener("change", renderExpenses);
 $("#cashForm").addEventListener("submit", e => {
   e.preventDefault();
   const date = $("#cashDate").value;
-  state.cash = state.cash.filter(c => c.date !== date).concat({ date, balance: num($("#cashBal").value) });
+  state.cash = state.cash.filter(c => c.date !== date).concat(stamp({ date, balance: num($("#cashBal").value) }));
   save(); e.target.reset(); $("#cashDate").value = todayISO(); renderAll(); toast("Balance saved");
 });
 $("#salesForm").addEventListener("submit", e => {
   e.preventDefault();
   const week = $("#salesDate").value;
-  state.sales = state.sales.filter(s => s.week !== week).concat({ week, net: num($("#salesAmt").value) });
+  state.sales = state.sales.filter(s => s.week !== week).concat(stamp({ week, net: num($("#salesAmt").value) }));
   save(); e.target.reset(); renderAll(); toast("Sales saved");
 });
 $("#salesCsv").addEventListener("change", e => readFile(e.target, text => {
@@ -809,16 +854,16 @@ $("#salesCsv").addEventListener("change", e => readFile(e.target, text => {
     let net = num(pick(r, "net_sales", "net", "sales", "total"));
     if (net === null && pick(r, "gross_sales")) net = (num(r.gross_sales) || 0) - (num(r.refunds) || 0);
     if (!parseISO(week) || net === null) return;
-    state.sales = state.sales.filter(s => s.week !== week).concat({ week, net }); n++;
+    state.sales = state.sales.filter(s => s.week !== week).concat(stamp({ week, net })); n++;
   });
   save(); renderAll(); toast(`Imported ${n} week${n === 1 ? "" : "s"} of sales`);
 }));
 $("#recForm").addEventListener("submit", e => {
   e.preventDefault();
-  state.recurring.push({
+  state.recurring.push(fresh({
     id: state.nextRecId++, name: $("#recName").value.trim(), cat: $("#recCat").value, amount: num($("#recAmt").value),
     due: $("#recDue").value, freq: $("#recFreq").value, notes: $("#recNotes").value.trim(),
-  });
+  }));
   save(); e.target.reset(); renderAll(); toast("Bill added");
 });
 
@@ -899,12 +944,12 @@ $("#exportCsv").addEventListener("click", () => {
 $("#ledgerCsv").addEventListener("change", e => readFile(e.target, text => {
   let n = 0;
   parseCSV(text).forEach(r => {
-    const row = {
+    const row = fresh({
       id: state.nextId++, date: parseISO(pick(r, "date")) ? r.date : "", vendor: pick(r, "vendor", "payee", "who"),
       desc: pick(r, "description", "desc", "memo", "what"), cat: pick(r, "category", "cat"),
       amount: num(pick(r, "amount", "total")), status: (pick(r, "status").toLowerCase().match(/^(paid|unpaid)$/) || [""])[0],
       due: pick(r, "due_date", "due"), note: pick(r, "needs_review", "note"), ok: false, added: todayISO(),
-    };
+    });
     state.ledger.push(row);
     if (!flagsFor(row).length) row.ok = true;
     n++;
@@ -925,6 +970,117 @@ function startFresh() {
 }
 $("#startFresh").addEventListener("click", startFresh);
 $("#startFreshBanner").addEventListener("click", startFresh);
+
+// ---------- saving to GitHub ----------
+// The books still live in this browser exactly as before. What changes is that after each save
+// the same sealed file is also written to a private repository, so it survives this computer.
+
+function startSync() {
+  if (!window.SPSync || !SPSync.isOn()) return;
+  SPSync.start({
+    hasSession: () => !!(session && state),
+    usesSharedPassword: () => !!(state && state.sharedPw),
+    getState: () => state,
+    localSavedAt,
+    seal: () => sealVault(session.key, session.salt, JSON.parse(JSON.stringify(state))),
+    decrypt: (vault) => decryptWith(session.key, vault),
+    applyMerged: (mergedState, report) => {
+      state = normalizeState(mergedState);
+      save();
+      resetExpenseForm();
+      renderAll();
+      const bits = [];
+      if (report.added) bits.push(`${report.added} new`);
+      if (report.updated) bits.push(`${report.updated} changed`);
+      if (report.removed) bits.push(`${report.removed} removed`);
+      if (bits.length) toast(`Picked up from another device: ${bits.join(", ")}`);
+    },
+  });
+}
+
+function renderSyncSettings() {
+  if (!window.SPSync || !$("#syncForm")) return;
+  const c = SPSync.config() || {};
+  const on = SPSync.isOn();
+  const fill = (sel, v) => { if (document.activeElement !== $(sel)) $(sel).value = v; };
+  fill("#syncOwner", c.owner || "");
+  fill("#syncRepo", c.repo || "");
+  fill("#syncPath", c.path || "vault.json");
+  fill("#syncToken", c.token || "");
+  fill("#syncDevice", SPSync.device().label);
+  $("#syncSaveBtn").textContent = on ? "Re-check and save" : "Check and turn on";
+  $("#syncNowBtn").classList.toggle("hidden", !on);
+  $("#syncOffBtn").classList.toggle("hidden", !on);
+  $("#syncShared").classList.toggle("hidden", !(state && state.sharedPw));
+}
+
+function wireSyncStatus() {
+  if (!window.SPSync) return;
+  const words = { off: "", working: "Saving\u2026", ok: "Saved", error: "Not saved", blocked: "Paused" };
+  const tone = { ok: "good", error: "bad", blocked: "warn", working: "warn" };
+  SPSync.onStatus(s => {
+    const badge = $("#syncBadge");
+    if (badge) {
+      badge.className = `sync-badge ${s.state}${s.state === "off" ? " hidden" : ""}`;
+      badge.textContent = words[s.state] || "";
+      badge.title = [s.text, s.detail].filter(Boolean).join(" \u2014 ");
+    }
+    const line = $("#syncStatus");
+    if (line) {
+      line.className = `callout ${tone[s.state] || ""}${s.state === "off" ? " hidden" : ""}`;
+      line.textContent = [s.text, s.detail].filter(Boolean).join(" ");
+    }
+  });
+}
+
+if ($("#syncForm")) {
+  $("#syncForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const err = $("#syncErr");
+    err.textContent = "";
+    // The shared word is fine while the books sit in one browser. It is not fine once the sealed
+    // file is on a server where it can be guessed at offline, so this is a hard stop.
+    if (state && state.sharedPw) {
+      err.textContent = "Set a password of your own first, just above. The shared word isn't strong enough once the books leave this computer.";
+      return;
+    }
+    const btn = $("#syncSaveBtn");
+    btn.disabled = true; btn.textContent = "Checking\u2026";
+    const candidate = {
+      owner: $("#syncOwner").value.trim(),
+      repo: $("#syncRepo").value.trim(),
+      path: $("#syncPath").value.trim() || "vault.json",
+      token: $("#syncToken").value.trim(),
+      enabled: true,
+    };
+    try {
+      const info = await SPSync.test(candidate);
+      candidate.branch = info.branch;
+      SPSync.setDeviceLabel($("#syncDevice").value);
+      SPSync.saveConfig(candidate);
+      startSync();
+      await SPSync.syncNow();
+      toast(`Saving to ${info.full}`);
+    } catch (e2) {
+      err.textContent = e2.message;
+    } finally {
+      btn.disabled = false;
+      renderSyncSettings();
+    }
+  });
+
+  $("#syncNowBtn").addEventListener("click", async () => {
+    await save();
+    await SPSync.syncNow();
+  });
+
+  $("#syncOffBtn").addEventListener("click", () => {
+    if (!confirm("Stop saving to GitHub?\n\nYour books stay in this browser, and the copy already in the repository stays there. They just stop keeping up with each other.")) return;
+    SPSync.clear();
+    renderSyncSettings();
+    toast("Stopped saving to GitHub");
+  });
+}
 
 // ---------- lock screen & boot ----------
 function enterApp() {
@@ -950,14 +1106,23 @@ $("#unlockForm").addEventListener("submit", async e => {
   const btn = e.target.querySelector("button[type=submit]");
   btn.disabled = true; btn.textContent = "Unlocking…"; $("#unlockErr").textContent = "";
   const typed = $("#unlockPw").value;
+  await syncReady; // the repository was being checked while the password was being typed
   const mine = storedVault();
   let opened = null;
+  let openedFrom = null;
 
-  // This device's own books come first, so anything already entered here survives.
-  if (mine) {
+  // Newest first. If the repository holds a copy saved after this browser's, that's the one to
+  // open, which is what makes the books follow you between devices. This browser's own copy is
+  // still tried: if the two were sealed with different passwords, whichever the typed password
+  // opens is the one kept, and neither is thrown away.
+  const candidates = window.SPSync
+    ? SPSync.unlockCandidates(mine)
+    : (mine ? [{ from: "local", vault: mine }] : []);
+  for (const cand of candidates) {
     for (const pw of [typed, normalizeShared(typed)]) {
-      try { opened = await openVault(pw, mine); break; } catch { /* try the next one */ }
+      try { opened = await openVault(pw, cand.vault); openedFrom = cand; break; } catch { /* try the next one */ }
     }
+    if (opened) break;
   }
   // Otherwise the link opens the blank Scot Shop books that ship with the site.
   let seeded = false;
@@ -982,6 +1147,10 @@ $("#unlockForm").addEventListener("submit", async e => {
 
   session = { key: opened.key, salt: opened.salt };
   state = normalizeState(opened.state);
+  if (openedFrom && openedFrom.from === "github") {
+    SPSync.noteAdopted(openedFrom.vault);
+    await save(); // put the repository's copy in this browser too, so it still works offline
+  }
   // Books opened straight from the link are still sealed with the password everyone was given.
   // Flag that, so the page can keep saying so until she picks one of her own.
   if (seeded) {
@@ -992,6 +1161,8 @@ $("#unlockForm").addEventListener("submit", async e => {
   $("#unlockPw").value = "";
   btn.disabled = false; btn.textContent = "Unlock";
   enterApp();
+  startSync();
+  if (openedFrom && openedFrom.from === "github") toast("Opened the books saved in GitHub");
 });
 
 $("#forgotBtn").addEventListener("click", () => {
@@ -1001,11 +1172,17 @@ $("#forgotBtn").addEventListener("click", () => {
   location.reload();
 });
 
+let syncReady = Promise.resolve();
+
 (function boot() {
   if (!window.crypto || !crypto.subtle) {
     $("#noCrypto").classList.remove("hidden");
     return;
   }
+  // Start fetching the saved books straight away, so they're in hand by the time the password
+  // has been typed. This is only ciphertext: nothing is readable until the password opens it.
+  wireSyncStatus();
+  if (window.SPSync && SPSync.isOn()) syncReady = SPSync.prefetch().catch(() => null);
   // One door for everybody: the shared password opens the demo, and a returning visitor's own
   // books on this device open with whatever password sealed them.
   $("#unlockForm").classList.remove("hidden");

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Silent Partner: the back office, handled</title>
   <link rel="stylesheet" href="styles.css">
@@ -46,6 +46,7 @@
       <button data-tab="update">Weekly update</button>
       <button data-tab="pricing">Pricing</button>
       <button data-tab="settings">Settings</button>
+      <span id="syncBadge" class="sync-badge off hidden"></span>
       <button id="lockBtn" title="Lock now">🔒 Lock</button>
     </nav>
   </header>
@@ -333,7 +334,7 @@
       </div>
       <div class="card">
         <h2>Privacy &amp; password</h2>
-        <p class="muted">Your books are encrypted with your password and stored only in this browser on this device. Nothing is uploaded. The site locks itself after 15 minutes without use.</p>
+        <p class="muted">Your books are encrypted with your password. Unless you turn on saving to GitHub below, they're kept only in this browser on this device and nothing is uploaded. Either way the password itself never leaves this browser, and the site locks itself after 15 minutes without use.</p>
         <form id="pwForm" class="form-grid">
           <label>Current password <input type="password" id="pwOld" autocomplete="current-password" required></label>
           <span></span>
@@ -341,6 +342,41 @@
           <label>Type it again <input type="password" id="pwNew2" autocomplete="new-password" required></label>
           <div class="span2 actions"><span class="lock-error" id="pwErr"></span><button class="primary" type="submit">Change password</button></div>
         </form>
+      </div>
+      <div class="card">
+        <h2>Keeping your books: save to GitHub</h2>
+        <p class="muted">Right now your books live only in this browser. Clear it, switch to another computer, or hand the shop to the next manager, and everything typed in is gone. Turn this on and every save also writes the same locked file to a private repository, so the books are still there tomorrow, and on any other device set up the same way.</p>
+        <div id="syncStatus" class="callout hidden"></div>
+        <div id="syncShared" class="callout warn hidden">These books still use the <strong>shared password</strong>. Set one of your own under Privacy &amp; password above before turning this on. While the books sat in this browser a short word everyone knows was a reasonable door; once the locked file is sitting on a server, someone who gets hold of it can guess at that word for as long as they like.</div>
+        <form id="syncForm" class="form-grid">
+          <label>Repository owner
+            <input type="text" id="syncOwner" placeholder="crouchc30" autocomplete="off" spellcheck="false">
+            <span class="hint">The GitHub account the repository is under.</span>
+          </label>
+          <label>Repository name
+            <input type="text" id="syncRepo" placeholder="silent-partner-books" autocomplete="off" spellcheck="false">
+            <span class="hint">Must be private. The site checks.</span>
+          </label>
+          <label>File name
+            <input type="text" id="syncPath" placeholder="vault.json" autocomplete="off" spellcheck="false">
+            <span class="hint">Leave as vault.json unless you have a reason.</span>
+          </label>
+          <label>Name for this device
+            <input type="text" id="syncDevice" placeholder="Shop iPad" autocomplete="off">
+            <span class="hint">Shows up as &ldquo;last saved from&rdquo;, so you can tell who saved what.</span>
+          </label>
+          <label class="span2">Access token
+            <input type="password" id="syncToken" placeholder="github_pat_&hellip;" autocomplete="off" spellcheck="false">
+            <span class="hint">A fine-grained token for that one repository, with Contents: Read and write. SETUP-SYNC.md in the project has the steps.</span>
+          </label>
+          <div class="span2 actions wrap">
+            <button class="primary" type="submit" id="syncSaveBtn">Check and turn on</button>
+            <button type="button" id="syncNowBtn" class="hidden">Save now</button>
+            <button type="button" id="syncOffBtn" class="danger hidden">Stop saving to GitHub</button>
+            <span class="lock-error" id="syncErr"></span>
+          </div>
+        </form>
+        <p class="hint"><strong>What the repository can see:</strong> the locked file and the time it was saved. Not your password, and not one of your numbers. <strong>What it costs:</strong> the token is kept in this browser so the page can reach the repository before anyone unlocks anything, which means whoever can use this computer can write to that one repository. Keep the repository private, and remove the token from any shared machine when you're done with it.</p>
       </div>
       <div class="card">
         <h2>Your data</h2>
@@ -367,6 +403,8 @@
 
   <div id="toast" class="toast hidden"></div>
   <footer>Silent Partner · ENT 1000 prototype · It drafts and flags; you make every decision. It never moves money or sends messages.</footer>
+  <script src="merge.js"></script>
+  <script src="sync.js"></script>
   <script src="blank-vault.js"></script>
   <script src="demo-vault.js"></script>
   <script src="app.js"></script>
