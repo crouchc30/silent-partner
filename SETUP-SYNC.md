@@ -105,11 +105,12 @@ Run the tests yourself:
 ```
 node tools/sync-selftest.mjs     # the merge rules, 21 cases
 node tools/sync-roundtrip.mjs    # two devices against a stand-in GitHub, 17 cases
+node tools/browser-check.mjs     # the real page in headless Chrome, 27 cases
 ```
 
-Both print `0 failed` and exit 0 when they pass. What they can't check is GitHub itself: that
-your real token has the right permission, and that github.com behaves the way the stand-in
-does. The three signs in step 3 are how you confirm that part.
+All three print `0 failed` and exit 0 when they pass. What they can't check is your own token:
+whether it has the right permission and hasn't expired. The three signs in step 3 are how you
+confirm that part.
 
 ---
 

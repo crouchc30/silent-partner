@@ -28,9 +28,10 @@ The owner makes every decision. The site organizes, flags, and recommends.
 
 - **One shared password opens blank Scot Shop books.** They ship encrypted in `blank-vault.js`
   (AES-256-GCM, key stretched with PBKDF2-SHA256, 310k rounds). There are no numbers in them at
-  all: just the store manager's own set-up, so she can start typing instead of configuring. The
-  old sample-number demo is still there in `demo-vault.js`, under the same password, and loads
-  from Settings when someone wants the walkthrough.
+  all: just the store manager's own set-up, so she can start typing instead of configuring.
+  The sample-number demo that used to ship alongside has been **deleted**, so there is no way for
+  the site to show a figure that nobody typed in. Books from a browser that had loaded the demo
+  are emptied automatically the first time they're opened.
 - Anything a visitor types afterwards is encrypted with that same password and stored **only in
   their own browser**. Nothing is uploaded, and no visitor can see another visitor's numbers.
   That stays true unless the owner deliberately turns on saving to GitHub, below.
@@ -69,8 +70,15 @@ and from which device. Not the password, which never leaves the browser, and not
 Two people can work at once. The books are merged row by row rather than file over file, so
 nobody's entries get wiped by whoever saved second: both sides' rows are kept, the later edit
 wins a genuine clash, and a deleted row stays deleted instead of coming back from the other
-device. `node tools/sync-selftest.mjs` and `node tools/sync-roundtrip.mjs` are the proof; both
-exit 0 when every case passes.
+device.
+
+Three suites cover this, 65 cases in total, all exiting 0 when they pass:
+
+```
+node tools/sync-selftest.mjs    # the merge rules on their own
+node tools/sync-roundtrip.mjs   # two devices against a stand-in for the GitHub API
+node tools/browser-check.mjs    # the real page in headless Chrome: unlock, type, reload, delete
+```
 
 **Two things to know before turning it on.**
 
@@ -88,32 +96,22 @@ press **Stop saving to GitHub** when you're done.
 Download or clone this repository and open `index.html` in Chrome, Safari, Edge, or Firefox.
 There's nothing to install. Enter the shared password at the lock screen.
 
-The books open empty. Any figures in the Settings → "Load Scot Shop demo" walkthrough are invented
-sample data.
+The books open empty. Every figure in the site is one somebody typed in.
 
-## Changing the demo data
+## Changing the starting set-up
 
-The demo lives encrypted, so unlock it, edit it, and seal it again:
-
-```
-node tools/seal-demo.mjs unseal   # writes demo-plain.json
-# edit demo-plain.json
-node tools/seal-demo.mjs seal     # rewrites demo-vault.js and verifies it reopens
-```
-
-Both steps ask for the shared password. `demo-plain.json` is gitignored — keep it that way, and
-never upload it to the web server, or the encryption is pointless.
-
-Sealing the demo picks a **new random salt**, and the blank books deliberately share that salt so
-the site stretches the password once and opens both. So always re-seal the blank books afterwards:
+The blank books carry the Scot Shop's own set-up — the cushion, the 90-day window, how cautious to
+be about expected sales, what counts as big enough to confirm, and her categories — so nothing has
+to be configured before real numbers can go in. To change any of that, edit `blankBooks()` in
+`tools/seal-blank.mjs` and re-seal:
 
 ```
 node tools/seal-blank.mjs
 ```
 
-It refuses to run if the password doesn't also open `demo-vault.js`, and it checks the books it
-just sealed really are empty before writing them. To change the Scot Shop's starting set-up (the
-cushion, the window, the categories), edit `blankBooks()` in that script and run it again.
+It asks for the shared password, picks a fresh random salt, and checks the books it just sealed
+really are empty before writing them. It prints the set-up it sealed, so you can see what the link
+will open.
 
 ## Files
 
@@ -124,12 +122,11 @@ cushion, the window, the categories), edit `blankBooks()` in that script and run
 | `merge.js` | Combining two devices' books without losing either one's entries |
 | `sync.js` | Reading and writing the sealed file in the private GitHub repository |
 | `blank-vault.js` | Empty Scot Shop books, encrypted. This is what the link opens |
-| `demo-vault.js` | The sample-number demo, encrypted. Loads from Settings |
 | `styles.css` | The look |
 | `_headers` | Security settings used if the site is hosted on Netlify or Cloudflare Pages |
 | `robots.txt` | Keeps the site out of search results |
-| `tools/seal-demo.mjs` | Unseals and re-seals the demo data when the numbers change |
 | `tools/seal-blank.mjs` | Rebuilds the blank books, and verifies they're empty before shipping |
 | `tools/sync-selftest.mjs` | The merge rules, 21 cases |
 | `tools/sync-roundtrip.mjs` | Two devices against a stand-in GitHub, 17 cases |
+| `tools/browser-check.mjs` | Drives the real page in headless Chrome, 27 cases |
 | `SETUP-SYNC.md` | How to set up saving to GitHub, and how to tell it worked |

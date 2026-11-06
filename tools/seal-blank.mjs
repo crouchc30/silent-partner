@@ -10,9 +10,12 @@
  * her categories. Every one of those came from her in the October 2026 session, so they are her
  * real answers rather than invented ones.
  *
- * It is deliberately sealed with the SAME salt as demo-vault.js, so the site stretches the shared
- * password once and opens both. Re-run this after running tools/seal-demo.mjs, because sealing the
- * demo picks a new salt.
+ * This is the only sealed file the site ships. The sample-number demo that used to sit beside it
+ * has been deleted, so that nothing in the site can show a figure nobody typed in.
+ *
+ * Re-sealing picks a new random salt, which is fine: the salt travels inside blank-vault.js.
+ * Anyone already using their own password is unaffected, because their books live in their own
+ * browser and were sealed with their own salt.
  *
  * The password is asked for, never stored. Set SP_PASSWORD to skip the prompt.
  */
@@ -22,7 +25,6 @@ import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DEMO_JS = path.join(ROOT, 'demo-vault.js');
 const BLANK_JS = path.join(ROOT, 'blank-vault.js');
 const ITER = 310000;
 
@@ -38,7 +40,6 @@ const SCOT_CATS = ['Inventory', 'Supplies', 'Payroll', 'Income taxes', 'Sales ta
 
 function blankBooks() {
   return {
-    demo: false,
     settings: {
       name: 'The Scot Shop',
       type: 'Nonprofit-supporting shop',
@@ -58,13 +59,6 @@ function blankBooks() {
   };
 }
 
-function demoSalt() {
-  const src = fs.readFileSync(DEMO_JS, 'utf8');
-  const m = src.match(/const DEMO_VAULT = (\{[\s\S]*\});?\s*$/);
-  if (!m) throw new Error('could not find DEMO_VAULT in demo-vault.js');
-  return JSON.parse(m[1]).salt;
-}
-
 async function keyFrom(password, salt) {
   const base = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: ITER, hash: 'SHA-256' },
@@ -78,19 +72,10 @@ function askPassword() {
 }
 
 const pw = normalize(await askPassword());
-const saltB64 = demoSalt();
-const salt = unb64(saltB64);
+if (!pw) { console.error('A password is required.'); process.exit(1); }
+const salt = crypto.getRandomValues(new Uint8Array(16));
+const saltB64 = b64(salt);
 const key = await keyFrom(pw, salt);
-
-// Prove the password is the one the demo is already sealed with, so the two can't drift apart.
-const demoSrc = fs.readFileSync(DEMO_JS, 'utf8');
-const demo = JSON.parse(demoSrc.match(/const DEMO_VAULT = (\{[\s\S]*\});?\s*$/)[1]);
-try {
-  await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(demo.iv) }, key, unb64(demo.ct));
-} catch {
-  console.error('That password does not open demo-vault.js. The two must share a password.');
-  process.exit(1);
-}
 
 const data = blankBooks();
 const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -100,7 +85,7 @@ const vault = { app: 'silent-partner', v: 1, iter: ITER, salt: saltB64, iv: b64(
 fs.writeFileSync(BLANK_JS,
   '/* Empty Scot Shop books, sealed with the shared password.\n' +
   ' * This is what the link opens: her set-up, and not one invented number.\n' +
-  ' * Shares a salt with demo-vault.js so one key stretch opens both.\n' +
+  ' * The only sealed file the site ships. There is no sample data anywhere in it.\n' +
   ' * Regenerate with tools/seal-blank.mjs.\n' +
   ' */\n' +
   'const BLANK_VAULT = ' + JSON.stringify(vault) + ';\n');

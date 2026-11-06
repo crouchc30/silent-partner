@@ -78,14 +78,12 @@ function bury(collection, row) {
   state.deleted[SPMerge.keyOf(collection, row)] = new Date().toISOString();
 }
 
-// ---------- sample business: the Scot Shop ----------
-// The demo numbers used to live here in plain text. They now ship sealed in demo-vault.js and are
-// decrypted only when someone enters the shared password. Nothing readable without it.
-let pristineDemo = null; // a clean copy of the demo, kept in memory after unlocking
+// ---------- a new set of books ----------
+// There is no sample data in this site, sealed or otherwise. The only numbers it can ever show
+// are the ones somebody typed in themselves.
 
 function freshState() {
   return {
-    demo: false,
     settings: {
       name: "My Business", type: "Retail shop", goal: "", reserve: 1500, horizon: 90, caution: 75,
       big: 1000, dupDays: 3, categories: DEFAULT_CATS.slice(), nextYearInv: 0, mgmtPct: 0,
@@ -105,6 +103,16 @@ function normalizeState(st) {
   if (!Array.isArray(st.mgmt)) st.mgmt = [];
   if (!st.nextMgmtId) st.nextMgmtId = st.mgmt.reduce((m, p) => Math.max(m, p.id || 0), 0) + 1;
   if (!st.deleted || typeof st.deleted !== "object") st.deleted = {};
+  // The sample-number walkthrough has been removed. Books that still carry it, from a browser
+  // that loaded the demo back when it existed, are emptied the moment they're opened: the whole
+  // point of this version is that every figure in it is real. The set-up is kept, so nobody has
+  // to configure the shop again.
+  if (st.demo) {
+    st.ledger = []; st.cash = []; st.sales = []; st.recurring = []; st.mgmt = [];
+    st.nextId = 1; st.nextRecId = 1; st.nextMgmtId = 1; st.deleted = {};
+    delete st.demo;
+    st.clearedDemo = true; // so the page can say so, once
+  }
   return st;
 }
 
@@ -148,11 +156,9 @@ function storedVault() {
   try { return JSON.parse(localStorage.getItem(VAULT_KEY)); } catch { return null; }
 }
 
-// The site ships two sealed sets of books. blank-vault.js is empty Scot Shop books, already set up
-// with her reserve, her window and her categories, and that is what the shared link opens so real
-// numbers can go in. demo-vault.js is the old sample-number walkthrough, kept so it can still be
-// loaded from Settings. Both are sealed with the same password AND the same salt, so a single
-// (deliberately slow) key stretch opens both.
+// The site ships one sealed set of books: blank-vault.js, empty Scot Shop books already set up
+// with her reserve, her window and her categories. That is what the shared link opens, so real
+// numbers can go straight in with nothing to configure first.
 //
 // Capitalisation and stray spaces are forgiven, because this password gets read aloud and texted.
 function normalizeShared(pw) { return String(pw || "").trim().toLowerCase(); }
@@ -167,11 +173,7 @@ async function openShared(password) {
   const salt = unb64(BLANK_VAULT.salt);
   const key = await deriveKey(normalizeShared(password), salt, BLANK_VAULT.iter || PBKDF2_ITER);
   const blank = await decryptWith(key, BLANK_VAULT); // throws on a wrong password
-  let demo = null;
-  if (typeof DEMO_VAULT !== "undefined" && DEMO_VAULT.salt === BLANK_VAULT.salt) {
-    try { demo = await decryptWith(key, DEMO_VAULT); } catch { /* the demo is optional */ }
-  }
-  return { key, salt, state: blank, demo };
+  return { key, salt, state: blank };
 }
 
 function save() {
@@ -629,11 +631,10 @@ function renderSettings() {
 }
 
 function renderAll() {
-  $("#bizName").textContent = state.settings.name + (state.demo ? " (demo)" : "");
-  $("#demoBanner").classList.toggle("hidden", !state.demo);
+  $("#bizName").textContent = state.settings.name;
   // Real numbers behind a password several people know is the one risk the site can't design away,
   // so say so until she's set her own.
-  $("#sharedPwBanner").classList.toggle("hidden", !state.sharedPw || state.demo);
+  $("#sharedPwBanner").classList.toggle("hidden", !state.sharedPw);
   renderHome(); renderExpenses(); renderMoney(); renderUpdate(); renderPricing(); renderSettings();
   renderClub(); renderMgmt();
 }
@@ -957,19 +958,12 @@ $("#ledgerCsv").addEventListener("change", e => readFile(e.target, text => {
   save(); renderAll(); toast(`Imported ${n} expense${n === 1 ? "" : "s"}. Check "Needs your OK"`);
 }));
 
-$("#loadDemo").addEventListener("click", () => {
-  if (!pristineDemo) return toast("The demo opens only with the shared password.");
-  if (!confirm("Replace everything here with the Scot Shop demo?")) return;
-  state = normalizeState(JSON.parse(JSON.stringify(pristineDemo)));
-  save(); resetExpenseForm(); renderAll(); showTab("home"); toast("Demo loaded");
-});
 function startFresh() {
-  if (!confirm("Clear the demo and start with your own business? (Download a backup first if you want to keep anything.)")) return;
+  if (!confirm("Erase everything in these books and start over? (Download a backup first if you want to keep anything.)")) return;
   state = freshState(); save(); resetExpenseForm(); renderAll(); showTab("settings");
   toast("Fill in your business, then add your bank balance and bills");
 }
 $("#startFresh").addEventListener("click", startFresh);
-$("#startFreshBanner").addEventListener("click", startFresh);
 
 // ---------- saving to GitHub ----------
 // The books still live in this browser exactly as before. What changes is that after each save
@@ -1130,12 +1124,8 @@ $("#unlockForm").addEventListener("submit", async e => {
     try {
       const shared = await openShared(typed);
       opened = { key: shared.key, salt: shared.salt, state: shared.state };
-      pristineDemo = shared.demo;
       seeded = true;
     } catch { /* wrong password */ }
-  } else {
-    // A returning device whose own password happens to be the shared one can still load the demo.
-    try { pristineDemo = (await openShared(typed)).demo; } catch { /* their own password */ }
   }
 
   if (!opened) {
@@ -1162,7 +1152,13 @@ $("#unlockForm").addEventListener("submit", async e => {
   btn.disabled = false; btn.textContent = "Unlock";
   enterApp();
   startSync();
-  if (openedFrom && openedFrom.from === "github") toast("Opened the books saved in GitHub");
+  if (state.clearedDemo) {
+    delete state.clearedDemo;
+    await save();
+    toast("The old sample numbers have been cleared out. These books are empty and ready for real figures.");
+  } else if (openedFrom && openedFrom.from === "github") {
+    toast("Opened the books saved in GitHub");
+  }
 });
 
 $("#forgotBtn").addEventListener("click", () => {
@@ -1183,8 +1179,8 @@ let syncReady = Promise.resolve();
   // has been typed. This is only ciphertext: nothing is readable until the password opens it.
   wireSyncStatus();
   if (window.SPSync && SPSync.isOn()) syncReady = SPSync.prefetch().catch(() => null);
-  // One door for everybody: the shared password opens the demo, and a returning visitor's own
-  // books on this device open with whatever password sealed them.
+  // One door for everybody: the shared password opens the empty Scot Shop books, and a returning
+  // visitor's own books on this device open with whatever password sealed them.
   $("#unlockForm").classList.remove("hidden");
   $("#unlockPw").focus();
 })();
