@@ -2,3 +2,7 @@
 *.csv
 *backup*.json
 demo-plain.json
+
+# scratch from local browser testing: never deploy these (weak-iteration test vaults)
+__t-*.js
+__selftest.*

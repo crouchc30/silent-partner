@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Silent Partner: the back office, handled</title>
   <link rel="stylesheet" href="styles.css">
@@ -16,7 +16,7 @@
       <h1>Silent Partner</h1>
 
       <form id="unlockForm" class="hidden">
-        <p class="muted">This site is locked. Enter the password you were given to open the Scot Shop demo.</p>
+        <p class="muted">This site is locked. Enter the password you were given to open the Scot Shop books.</p>
         <label>Password <input type="password" id="unlockPw" autocomplete="current-password" required></label>
         <button class="primary wide" type="submit">Unlock</button>
         <div class="lock-error" id="unlockErr"></div>
@@ -39,18 +39,21 @@
     <nav id="nav">
       <button data-tab="home" class="active">Home</button>
       <button data-tab="afford">Can we afford it?</button>
+      <button data-tab="club">Sports Club check</button>
+      <button data-tab="mgmt">Management checks</button>
       <button data-tab="expenses">Expenses</button>
       <button data-tab="money">Bills &amp; sales</button>
       <button data-tab="update">Weekly update</button>
       <button data-tab="pricing">Pricing</button>
       <button data-tab="settings">Settings</button>
+      <span id="syncBadge" class="sync-badge off hidden"></span>
       <button id="lockBtn" title="Lock now">🔒 Lock</button>
     </nav>
   </header>
 
-  <div id="demoBanner" class="banner hidden">
-    You're looking at the <strong>Scot Shop demo</strong>. All numbers are invented sample data.
-    <button class="link" id="startFreshBanner">Set up my own business →</button>
+  <div id="sharedPwBanner" class="banner hidden">
+    These books are still locked with the <strong>shared password</strong>, which everyone who has the link knows.
+    Before you type in real numbers, <button class="link" data-goto="settings">set a password only you know →</button>
   </div>
 
   <main>
@@ -102,6 +105,50 @@
         </form>
       </div>
       <div id="affordResult"></div>
+    </section>
+
+    <!-- YEAR-END: SPORTS CLUB -->
+    <section id="tab-club" class="tab">
+      <div class="card">
+        <h2>End-of-year distribution: the Sports Club</h2>
+        <p class="muted">The Sports Club owns the shop, so this isn't a donation, it's their share of the year.
+          Before the check is written, two things come off the top: next year's opening inventory, and the
+          management checks. What's left is the Sports Club's.</p>
+        <form id="clubForm" class="form-grid">
+          <label>Set aside to buy next year's inventory ($)
+            <input type="number" id="clubInv" step="100" min="0">
+            <span class="hint">The shop has to be able to open next season without borrowing.</span>
+          </label>
+          <label>Management's share of what's left (%)
+            <input type="number" id="clubPct" step="1" min="0" max="100">
+            <span class="hint">The year-end checks for you and the rest of management.</span>
+          </label>
+          <div class="span2 actions"><button class="primary" type="submit">Save and recalculate</button></div>
+        </form>
+      </div>
+      <div id="clubResult"></div>
+    </section>
+
+    <!-- YEAR-END: MANAGEMENT -->
+    <section id="tab-mgmt" class="tab">
+      <div class="card">
+        <h2>End-of-year distribution: management</h2>
+        <p class="muted">The management pool is set on the <button type="button" class="link" data-goto="club">Sports Club check</button>
+          page. This page splits that pool between the people who get a check.</p>
+        <div id="mgmtPoolBox"></div>
+      </div>
+      <div class="card">
+        <h2>Who gets a check?</h2>
+        <p class="muted">Leave every share blank to split the pool evenly. Otherwise shares are weighted,
+          so 60 and 40 splits it 60/40, and so does 6 and 4.</p>
+        <form id="mgmtForm" class="row-form">
+          <label>Name <input type="text" id="mgmtName" required placeholder="Store manager"></label>
+          <label>Share (optional) <input type="number" id="mgmtShare" step="1" min="0" placeholder="even"></label>
+          <button class="primary" type="submit">Add person</button>
+        </form>
+        <div class="table-wrap"><table id="mgmtTable"></table></div>
+      </div>
+      <div id="mgmtResult"></div>
     </section>
 
     <!-- EXPENSES -->
@@ -282,7 +329,7 @@
       </div>
       <div class="card">
         <h2>Privacy &amp; password</h2>
-        <p class="muted">Your books are encrypted with your password and stored only in this browser on this device. Nothing is uploaded. The site locks itself after 15 minutes without use.</p>
+        <p class="muted">Your books are encrypted with your password. Unless you turn on saving to GitHub below, they're kept only in this browser on this device and nothing is uploaded. Either way the password itself never leaves this browser, and the site locks itself after 15 minutes without use.</p>
         <form id="pwForm" class="form-grid">
           <label>Current password <input type="password" id="pwOld" autocomplete="current-password" required></label>
           <span></span>
@@ -290,6 +337,41 @@
           <label>Type it again <input type="password" id="pwNew2" autocomplete="new-password" required></label>
           <div class="span2 actions"><span class="lock-error" id="pwErr"></span><button class="primary" type="submit">Change password</button></div>
         </form>
+      </div>
+      <div class="card">
+        <h2>Keeping your books: save to GitHub</h2>
+        <p class="muted">Right now your books live only in this browser. Clear it, switch to another computer, or hand the shop to the next manager, and everything typed in is gone. Turn this on and every save also writes the same locked file to a private repository, so the books are still there tomorrow, and on any other device set up the same way.</p>
+        <div id="syncStatus" class="callout hidden"></div>
+        <div id="syncShared" class="callout warn hidden">These books still use the <strong>shared password</strong>. Set one of your own under Privacy &amp; password above before turning this on. While the books sat in this browser a short word everyone knows was a reasonable door; once the locked file is sitting on a server, someone who gets hold of it can guess at that word for as long as they like.</div>
+        <form id="syncForm" class="form-grid">
+          <label>Repository owner
+            <input type="text" id="syncOwner" placeholder="crouchc30" autocomplete="off" spellcheck="false">
+            <span class="hint">The GitHub account the repository is under.</span>
+          </label>
+          <label>Repository name
+            <input type="text" id="syncRepo" placeholder="silent-partner-books" autocomplete="off" spellcheck="false">
+            <span class="hint">Must be private. The site checks.</span>
+          </label>
+          <label>File name
+            <input type="text" id="syncPath" placeholder="vault.json" autocomplete="off" spellcheck="false">
+            <span class="hint">Leave as vault.json unless you have a reason.</span>
+          </label>
+          <label>Name for this device
+            <input type="text" id="syncDevice" placeholder="Shop iPad" autocomplete="off">
+            <span class="hint">Shows up as &ldquo;last saved from&rdquo;, so you can tell who saved what.</span>
+          </label>
+          <label class="span2">Access token
+            <input type="password" id="syncToken" placeholder="github_pat_&hellip;" autocomplete="off" spellcheck="false">
+            <span class="hint">A fine-grained token for that one repository, with Contents: Read and write. SETUP-SYNC.md in the project has the steps.</span>
+          </label>
+          <div class="span2 actions wrap">
+            <button class="primary" type="submit" id="syncSaveBtn">Check and turn on</button>
+            <button type="button" id="syncNowBtn" class="hidden">Save now</button>
+            <button type="button" id="syncOffBtn" class="danger hidden">Stop saving to GitHub</button>
+            <span class="lock-error" id="syncErr"></span>
+          </div>
+        </form>
+        <p class="hint"><strong>What the repository can see:</strong> the locked file and the time it was saved. Not your password, and not one of your numbers. <strong>What it costs:</strong> the token is kept in this browser so the page can reach the repository before anyone unlocks anything, which means whoever can use this computer can write to that one repository. Keep the repository private, and remove the token from any shared machine when you're done with it.</p>
       </div>
       <div class="card">
         <h2>Your data</h2>
@@ -307,7 +389,6 @@
         </form>
         <p class="hint">Heads up: the expenses .csv is a plain spreadsheet and is <strong>not</strong> locked. Anyone who gets that file can read it.</p>
         <div class="actions wrap danger-zone">
-          <button id="loadDemo">Load Scot Shop demo</button>
           <button id="startFresh" class="danger">Start fresh with my own business</button>
         </div>
       </div>
@@ -316,7 +397,9 @@
 
   <div id="toast" class="toast hidden"></div>
   <footer>Silent Partner · ENT 1000 prototype · It drafts and flags; you make every decision. It never moves money or sends messages.</footer>
-  <script src="demo-vault.js"></script>
+  <script src="merge.js"></script>
+  <script src="sync.js"></script>
+  <script src="blank-vault.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

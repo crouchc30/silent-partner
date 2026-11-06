@@ -204,3 +204,20 @@ body.locked > :not(.lock):not(script) { display: none !important; }
 button.wide { width: 100%; padding: 12px; font-size: 15px; }
 .lock-error { color: var(--bad); font-size: 14px; min-height: 1em; }
 .small-link { font-size: 13px; font-weight: 500; color: var(--muted); align-self: center; }
+
+/* The saving indicator in the top bar. Quiet when it's working, loud only when it isn't. */
+.sync-badge {
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  white-space: nowrap;
+  align-self: center;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  cursor: default;
+}
+.sync-badge.ok { background: rgba(255, 255, 255, 0.16); }
+.sync-badge.working { background: rgba(255, 255, 255, 0.28); }
+.sync-badge.error { background: var(--bad); color: #fff; }
+.sync-badge.blocked { background: var(--warn); color: #fff; }
+.sync-badge.off, .sync-badge.hidden { display: none; }
