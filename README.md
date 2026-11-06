@@ -21,6 +21,8 @@ Claudia Ramirez. It's based on our interviews with local businesses, especially 
 - **Keeping the books:** optionally saves every change to a private GitHub repository, so the
   books survive the computer and follow you to another device. Off until you set it up; see
   [SETUP-SYNC.md](SETUP-SYNC.md)
+- **A walkthrough for the owner:** `guide.html`, 27 pages in plain English with a picture of
+  every part of the site. Linked from the lock screen and the top bar
 
 The owner makes every decision. The site organizes, flags, and recommends.
 
@@ -91,6 +93,25 @@ unlocked anything. Whoever can use that computer can therefore write to that one
 repository, though they still can't read a number without the password. On a shared machine,
 press **Stop saving to GitHub** when you're done.
 
+## The walkthrough
+
+`guide.html` is a 27-page click-through explaining every page of the site and what it is for,
+written for someone who is not comfortable with computers. Large type, one idea per page, big
+Back and Next buttons, arrow keys, a contents list, and a Print button that lays the whole thing
+out as a paper handout. It remembers where you stopped. It is linked from the lock screen and
+from the top bar, and it opens without a password, so it can be read before getting in.
+
+The wording lives in `tools/build-guide.py` rather than in the HTML. To change it:
+
+```
+python3 tools/build-guide.py     # rebuild guide.html from the wording in that file
+node tools/guide-shots.mjs       # re-photograph the site, if the look of it changed
+node tools/guide-check.mjs       # 22 checks: every page shows, every picture loads
+```
+
+The pictures use example figures that exist only inside `tools/guide-shots.mjs` and are labelled
+as examples wherever they appear. Nothing invented is ever written into the site itself.
+
 ## How to open it
 
 Download or clone this repository and open `index.html` in Chrome, Safari, Edge, or Firefox.
@@ -119,6 +140,9 @@ will open.
 |---|---|
 | `index.html` | The pages |
 | `app.js` | Everything the site does, including the forecast math and encryption |
+| `guide.html` | The walkthrough. Generated &mdash; edit `tools/build-guide.py`, not this |
+| `guide.css`, `guide.js` | How the walkthrough looks and turns its pages |
+| `guide/img/` | Pictures of the real site, made by `tools/guide-shots.mjs` |
 | `merge.js` | Combining two devices' books without losing either one's entries |
 | `sync.js` | Reading and writing the sealed file in the private GitHub repository |
 | `blank-vault.js` | Empty Scot Shop books, encrypted. This is what the link opens |
@@ -129,4 +153,7 @@ will open.
 | `tools/sync-selftest.mjs` | The merge rules, 21 cases |
 | `tools/sync-roundtrip.mjs` | Two devices against a stand-in GitHub, 17 cases |
 | `tools/browser-check.mjs` | Drives the real page in headless Chrome, 27 cases |
+| `tools/guide-check.mjs` | Checks the walkthrough: every page, every picture, 22 cases |
+| `tools/build-guide.py` | Builds `guide.html`. The wording lives here, not in the HTML |
+| `tools/guide-shots.mjs` | Photographs the real site into `guide/img/` |
 | `SETUP-SYNC.md` | How to set up saving to GitHub, and how to tell it worked |

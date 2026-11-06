@@ -221,3 +221,18 @@ button.wide { width: 100%; padding: 12px; font-size: 15px; }
 .sync-badge.error { background: var(--bad); color: #fff; }
 .sync-badge.blocked { background: var(--warn); color: #fff; }
 .sync-badge.off, .sync-badge.hidden { display: none; }
+
+/* Links out to the walkthrough. One on the lock screen, where somebody who is stuck actually
+   lands, and one in the top bar so it can be reached from any page. */
+#helpLink {
+  font: inherit; font-size: 14px; color: #fff; text-decoration: none;
+  opacity: .85; padding: 8px 12px; border-radius: 8px;
+  border: 1px solid rgba(255,255,255,.3); white-space: nowrap; align-self: center;
+}
+#helpLink:hover { opacity: 1; background: rgba(255,255,255,.14); }
+.guide-link {
+  display: block; text-align: center; margin-top: 2px;
+  font-size: 14px; font-weight: 600; color: var(--brand); text-decoration: none;
+  border: 1px solid var(--brand); border-radius: 9px; padding: 10px 12px;
+}
+.guide-link:hover { background: var(--brand-soft); }
