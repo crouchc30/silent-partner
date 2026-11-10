@@ -94,6 +94,9 @@ slide(B, "Make the password your own", [
     pic("settings-password", "Where to do it.", example=False),
     note("Choose a <strong>phrase</strong>, not a word. Four ordinary words you will remember are far safer than one clever word. "
          "Write it down and keep it where you keep important papers.", "important"),
+    note("From that moment on, <strong>the password the link came with will not open your books any more</strong>. "
+         "That is the whole point of changing it: a word several people know should not open your figures. "
+         "If you ever type the old one out of habit, the site will say so and nothing at all will happen to your work.", "plain"),
 ])
 slide(B, "It locks itself", [
     lede("If the site is left alone for fifteen minutes, it locks again on its own. That way the books are not sitting open on a screen in the shop."),
@@ -298,6 +301,8 @@ slide(F, "If something looks wrong", [
         ("The big number says $0", "Your known bills use up everything above the cushion. The working will name them."),
         ("A number has not changed", "Check whether the expense is waiting under <strong>Needs your OK</strong>. Incomplete entries are left out until they are finished."),
         ("The password will not work", "Check Caps Lock. Capitals and spaces do not matter, but the letters do."),
+        ("It says the password the link came with no longer works", "That is correct, and it is on purpose. Once you chose your own, that is the only one that opens your books. Nothing has been lost &mdash; type yours instead."),
+        ("Does closing the page lose my work?", "No. Every entry is saved the moment you type it. Close the tab, shut the computer, come back next week: it is all there, behind your password."),
         ("Something was deleted by mistake", "Restore your most recent backup, under Settings."),
         ("The page looks broken", "Close the tab and open the link again. Nothing is lost; everything is saved as you type."),
     ]),
@@ -311,6 +316,7 @@ slide(F, "The short version", [
         ("Before a meeting", "Use the <strong>Weekly update</strong>, or the working on the home page."),
         ("At the end of the year", "Use the <strong>Sports Club check</strong>."),
         ("Now and then", "Download a backup and keep it somewhere safe."),
+        ("Never lose", "Your password. It is the only way in, and it cannot be reset."),
     ]),
     note("And the one rule behind all of it: the site organises, flags and recommends. You decide. It will never move a penny on its own.", "important"),
 ])

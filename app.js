@@ -1119,8 +1119,16 @@ $("#unlockForm").addEventListener("submit", async e => {
     if (opened) break;
   }
   // Otherwise the link opens the blank Scot Shop books that ship with the site.
+  //
+  // Only when there is nothing to lose. Once books exist anywhere -- on this device or in the
+  // repository -- the shared word that came with the link must open nothing, because what it
+  // opens is an EMPTY set, and a few lines below here that empty set gets saved. That would
+  // quietly write over a year of her work with nothing, and her own password would afterwards
+  // open nothing at all. She is far likelier to type the shared word out of habit than anyone
+  // is to want blank books on a device that already holds some; "Start this device over", on
+  // this screen, is the deliberate way to do that.
   let seeded = false;
-  if (!opened) {
+  if (!opened && candidates.length === 0) {
     try {
       const shared = await openShared(typed);
       opened = { key: shared.key, salt: shared.salt, state: shared.state };
@@ -1129,7 +1137,15 @@ $("#unlockForm").addEventListener("submit", async e => {
   }
 
   if (!opened) {
-    $("#unlockErr").textContent = "That password didn't work. Try again.";
+    // Say which mistake it was. "That didn't work" is baffling when the word she typed is the
+    // one written on the note beside her, and it was right up until she chose her own.
+    let wasSharedWord = false;
+    if (candidates.length) {
+      try { await openShared(typed); wasSharedWord = true; } catch { /* genuinely the wrong password */ }
+    }
+    $("#unlockErr").textContent = wasSharedWord
+      ? "That is the password the link came with. These books now open with the password you chose for them."
+      : "That password didn't work. Try again.";
     btn.disabled = false; btn.textContent = "Unlock";
     $("#unlockPw").select();
     return;
