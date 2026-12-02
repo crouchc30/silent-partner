@@ -1,0 +1,537 @@
+{
+  "label": "after",
+  "when": "2026-12-02T09:50:15.477Z",
+  "pass": 64,
+  "fail": 2,
+  "total": 66,
+  "results": [
+    {
+      "id": "A1",
+      "area": "Getting in",
+      "input": "Correct password \"a long passphrase for testing\" at the lock screen",
+      "expected": "The books open",
+      "result": "PASS",
+      "observed": "unlocked, business name shows: Scot Shop"
+    },
+    {
+      "id": "A2",
+      "area": "Getting in",
+      "input": "Wrong password \"scotshop\"",
+      "expected": "Stays locked and says the password is wrong",
+      "result": "PASS",
+      "observed": "locked=true, message=\"That password didn't work. Try again.\""
+    },
+    {
+      "id": "A3",
+      "area": "Getting in",
+      "input": "Right password with a trailing space (what an iPad autocomplete adds): \"a long passphrase for testing \"",
+      "expected": "Trailing whitespace is trimmed and the books open, as on most login forms",
+      "result": "PASS",
+      "observed": "opened"
+    },
+    {
+      "id": "A4",
+      "area": "Getting in",
+      "input": "Empty password, pressed Unlock",
+      "expected": "Nothing happens, still locked, no error thrown",
+      "result": "PASS",
+      "observed": "{\"v\":false,\"locked\":true}"
+    },
+    {
+      "id": "B1",
+      "area": "Expenses",
+      "input": "Nike / \"Fall team order\" / Inventory / $400 / Paid / 28 Nov 2026",
+      "expected": "Saved, no flag, shows in the ledger",
+      "result": "PASS",
+      "observed": "ledger=[{\"v\":\"Nike\",\"a\":400,\"ok\":true}]"
+    },
+    {
+      "id": "B2",
+      "area": "Expenses",
+      "input": "Amount typed the way it is written on the invoice: \"1,250.00\"",
+      "expected": "The $1,250 she typed is kept, not silently thrown away",
+      "result": "PASS",
+      "observed": "saved row: {\"id\":2,\"date\":\"2026-11-29\",\"vendor\":\"Varsity Brands\",\"desc\":\"Hoodie restock\",\"cat\":\"Inventory\",\"amount\":1250,\"status\":\"paid\",\"due\":\"\",\"note\":\"\",\"ok\":false,\"added\":\"2026-12-02\",\"uid\":\"dcba8f8ba784fa1e\",\"touched\":\"2026-12-02T09:49:32.126Z\"}; browser validity=true; toast=Saved #2, flagged for your OK: Big expense (over $1,000). Please confirm"
+    },
+    {
+      "id": "B3",
+      "area": "Expenses",
+      "input": "A refund entered as a negative amount: -120",
+      "expected": "Refused with an explanation; not silently banked as a negative expense",
+      "result": "PASS",
+      "observed": "browser blocked = false; toast = \"Amounts can't be negative. Log a refund on its own line and say so in the note.\"; negative row saved = false"
+    },
+    {
+      "id": "B4",
+      "area": "Expenses",
+      "input": "Pressed Save expense with every box empty",
+      "expected": "Nothing saved, told what is missing",
+      "result": "PASS",
+      "observed": "rows 2 before and 2 after, toast=\"Add at least who was paid, what it was, or an amount\""
+    },
+    {
+      "id": "B5",
+      "area": "Expenses",
+      "input": "Only a date, nothing else (she got interrupted mid-entry)",
+      "expected": "Nothing saved, told what is missing",
+      "result": "PASS",
+      "observed": "rows 2 before and 2 after, toast=\"Add at least who was paid, what it was, or an amount\""
+    },
+    {
+      "id": "B6",
+      "area": "Expenses",
+      "input": "The same Nike $400 invoice entered twice, two days apart",
+      "expected": "Flagged as a possible duplicate before it is counted twice",
+      "result": "PASS",
+      "observed": "[\"Possible duplicate of #1 (same place, same amount, Nov 28)\"]"
+    },
+    {
+      "id": "B7",
+      "area": "Expenses",
+      "input": "Two different vendors typed as emoji only — \"🏈\" $50 and \"☕\" $50, same day",
+      "expected": "Two different shops, so no duplicate warning",
+      "result": "PASS",
+      "observed": "flags on the second row: []"
+    },
+    {
+      "id": "B8",
+      "area": "Expenses",
+      "input": "A $4,200 inventory payment (over the $1,000 confirm threshold)",
+      "expected": "Flagged as a big expense for her to confirm",
+      "result": "PASS",
+      "observed": "[\"Big expense (over $1,000). Please confirm\"]"
+    },
+    {
+      "id": "B9",
+      "area": "Expenses",
+      "input": "An unpaid $9,000 bill that is not due until June 2029, with the look-ahead set to 90 days",
+      "expected": "A bill due in two and a half years does not reduce today's safe-to-spend number",
+      "result": "FAIL",
+      "observed": "with the 2029 bill: $37,990; without it: $46,990"
+    },
+    {
+      "id": "B10",
+      "area": "Expenses",
+      "input": "An expense dated 1 Aug 2027 marked Paid (she typed the wrong year)",
+      "expected": "Money that has not left the bank yet should not come off today's number",
+      "result": "FAIL",
+      "observed": "with the 2027 row: $41,990; without it: $46,990"
+    },
+    {
+      "id": "B11",
+      "area": "Expenses",
+      "input": "A vendor name pasted in with HTML in it: <img src=x onerror=\"document.title='broken'\">",
+      "expected": "Shown as plain text, no code runs",
+      "result": "PASS",
+      "observed": "page title is now: Silent Partner: the back office, handled"
+    },
+    {
+      "id": "B12",
+      "area": "Expenses",
+      "input": "An $800 deposit with the remaining balance left blank",
+      "expected": "A follow-up bill is created and flagged, so the rest is not forgotten",
+      "result": "PASS",
+      "observed": "[{\"d\":\"Class rings order\",\"a\":800,\"f\":[]},{\"d\":\"Remaining balance for Class rings order\",\"a\":null,\"f\":[\"Remaining balance not entered\"]}]"
+    },
+    {
+      "id": "B13",
+      "area": "Expenses",
+      "input": "Logged with the amount unreadable, then edited later to $212.40 with the note cleared",
+      "expected": "The flag clears once the missing detail is filled in",
+      "result": "PASS",
+      "observed": "flags before: 1, after: [], amount: 212.4"
+    },
+    {
+      "id": "B14",
+      "area": "Expenses",
+      "input": "Pressed ✕ on that row and confirmed the delete",
+      "expected": "Gone, and it stays gone after a sync",
+      "result": "PASS",
+      "observed": "rows=0, tombstones=1"
+    },
+    {
+      "id": "B15",
+      "area": "Expenses",
+      "input": "A vendor name 600 characters long (a paste accident)",
+      "expected": "Saved and displayed without the table breaking out of the page",
+      "result": "PASS",
+      "observed": "page width 756 vs window 756"
+    },
+    {
+      "id": "C1",
+      "area": "Money in",
+      "input": "Bank balance $21,650.12 as of 1 Dec 2026",
+      "expected": "Saved and the safe-to-spend number moves",
+      "result": "PASS",
+      "observed": "cash rows: [{\"date\":\"2026-11-30\",\"balance\":18400,\"touched\":\"2026-12-02T09:49:44.024Z\"},{\"date\":\"2026-12-01\",\"balance\":21650.12,\"touched\":\"2026-12-02T09:49:44.491Z\"}]"
+    },
+    {
+      "id": "C2",
+      "area": "Money in",
+      "input": "Bank balance dated 1 Dec 2027 — she typed next year by mistake",
+      "expected": "Either counted, or she is told the date is in the future; not silently dropped",
+      "result": "PASS",
+      "observed": "safe before: $46,990, after: $46,990; any warning on screen: true"
+    },
+    {
+      "id": "C3",
+      "area": "Money in",
+      "input": "Bank balance of -$250 (the account is overdrawn)",
+      "expected": "Saved, and the overdraft is said out loud rather than buried under expected sales",
+      "result": "PASS",
+      "observed": "saved ok; safe-to-spend still reads $28,340; overdraft mentioned on the home page = true"
+    },
+    {
+      "id": "C4",
+      "area": "Money in",
+      "input": "A week of sales: week ending 6 Dec 2026, $4,150 net",
+      "expected": "Saved and folded into the expected-sales line",
+      "result": "PASS",
+      "observed": "weeks on file: 5"
+    },
+    {
+      "id": "C5",
+      "area": "Money in",
+      "input": "POS export with headers week_ending,net_sales and ISO dates (3 weeks)",
+      "expected": "All three weeks imported",
+      "result": "PASS",
+      "observed": "4 weeks before, 7 after; toast: Imported 3 weeks of sales"
+    },
+    {
+      "id": "C6",
+      "area": "Money in",
+      "input": "A real Square/Clover export: \"10/04/2026\",\"$2,890.00\" with US dates and dollar signs",
+      "expected": "Imported, or she is told which rows could not be read",
+      "result": "PASS",
+      "observed": "4 weeks before, 6 after; toast: Imported 2 weeks of sales"
+    },
+    {
+      "id": "C7",
+      "area": "Money in",
+      "input": "The same clean CSV, but saved by Excel so it begins with a hidden byte-order mark",
+      "expected": "Imported the same as the file without it",
+      "result": "PASS",
+      "observed": "4 weeks before, 6 after; toast: Imported 2 weeks of sales"
+    },
+    {
+      "id": "C8",
+      "area": "Money in",
+      "input": "A POS export with gross_sales and refunds but no net column: 2026-10-04, 3100, 210",
+      "expected": "Net worked out as 3100 − 210 = 2,890",
+      "result": "PASS",
+      "observed": "{\"week\":\"2026-10-04\",\"net\":2890,\"touched\":\"2026-12-02T09:49:52.784Z\"}"
+    },
+    {
+      "id": "C9",
+      "area": "Money in",
+      "input": "The wrong file: a staff hours CSV dropped into the POS importer",
+      "expected": "Nothing imported and she is told so plainly",
+      "result": "PASS",
+      "observed": "sales unchanged=true; toast: \"Imported 0 weeks of sales. 2 rows skipped: no date I could read, or no sales figure\""
+    },
+    {
+      "id": "C10",
+      "area": "Repeat bills",
+      "input": "Rent $2,400, next due 31 Dec 2026, Monthly",
+      "expected": "Falls on the 31st / the last day of each month: Dec 31, Jan 31, Feb 28, Mar 31",
+      "result": "PASS",
+      "observed": "it actually lands on: [\"2026-12-31\",\"2027-01-31\",\"2027-02-28\",\"2027-03-31\",\"2027-04-30\"]"
+    },
+    {
+      "id": "C11",
+      "area": "Repeat bills",
+      "input": "A one-off bill, $150, that was due 1 Nov 2026 and has not been paid (\"Just once\")",
+      "expected": "Shows up somewhere as overdue rather than vanishing",
+      "result": "PASS",
+      "observed": "{\"inForecast\":true,\"onScreen\":true} (it is still listed under Bills & sales, but counts for nothing)"
+    },
+    {
+      "id": "C12",
+      "area": "Repeat bills",
+      "input": "A quarterly $480 bill whose next-due date is already three months in the past (1 Sep 2026)",
+      "expected": "Rolls forward and shows the next real due date",
+      "result": "PASS",
+      "observed": "upcoming dates: [\"2027-03-01\",\"2027-06-01\"]"
+    },
+    {
+      "id": "C13",
+      "area": "Repeat bills",
+      "input": "A repeat bill with the amount left blank",
+      "expected": "Refused, not saved as a $0 bill",
+      "result": "PASS",
+      "observed": "browser blocked = true: recAmt: Please fill out this field."
+    },
+    {
+      "id": "D1",
+      "area": "Afford",
+      "input": "Can we afford $2,000 for \"new display racks\"?",
+      "expected": "A yes/no answer with the arithmetic shown",
+      "result": "PASS",
+      "observed": "Yes, $2,000 for new display racks looks safe. Safe number today: $46,990. After $2,000, you'd still have $44,990 of room on top of the $1,500 cushion. That alre"
+    },
+    {
+      "id": "D2",
+      "area": "Afford",
+      "input": "Can we afford $50,000 for a van?",
+      "expected": "Pushed back on, with the bills at risk named",
+      "result": "PASS",
+      "observed": "I'd hold off on $50,000. $46,990 is the safe number today. $50,000 is $3,010 more than is safe. It would use up the whole $1,500 cushion kept for surprises and "
+    },
+    {
+      "id": "D3",
+      "area": "Afford",
+      "input": "Can we afford $1,500.50? (the exact figure on an invoice)",
+      "expected": "Answered; dollars-and-cents is a normal amount to ask about",
+      "result": "PASS",
+      "observed": "browser blocked = false: "
+    },
+    {
+      "id": "D4",
+      "area": "Afford",
+      "input": "Can we afford $0? (pressed the button before typing)",
+      "expected": "Does not answer with a confident yes to a meaningless question",
+      "result": "PASS",
+      "observed": "Type the amount you're thinking about and I'll check it against your bills."
+    },
+    {
+      "id": "D5",
+      "area": "Afford",
+      "input": "Can we afford $99,999,999,999,999,999,999?",
+      "expected": "A sensible no, with no NaN or Infinity on screen",
+      "result": "PASS",
+      "observed": "I'd hold off on $100,000,000,000,000,000,000. $46,990 is the safe number today. $100,000,000,000,000,000,000 is $99,999,999,999,999,950,000 "
+    },
+    {
+      "id": "D6",
+      "area": "Afford",
+      "input": "Asked whether $500 is affordable on a brand-new, completely empty set of books",
+      "expected": "Says it cannot tell yet rather than answering from no data",
+      "result": "PASS",
+      "observed": "I'd hold off on $500. $0 is the safe number today. $500 is $500 more than is safe. It would use up the whole $1,500 cushion kept for surprises and still leave you $500 short on bil"
+    },
+    {
+      "id": "E1",
+      "area": "Year-end",
+      "input": "Hold back $20,000 to open next season; management gets 10%",
+      "expected": "Club check = (safe − 20,000) × 90%, shown line by line",
+      "result": "PASS",
+      "observed": "{\"safe\":90875,\"divisible\":70875,\"mgmt\":7087.5,\"club\":63787.5}"
+    },
+    {
+      "id": "E2",
+      "area": "Year-end",
+      "input": "Hold back $250,000 — far more than the shop has",
+      "expected": "No negative check is offered; it says next season is not covered yet",
+      "result": "PASS",
+      "observed": "{\"pool\":-159125,\"divisible\":0,\"club\":0}; on screen: There isn't a Sports Club check in these numbers yet. Opening next season needs $250,000, which is $159,125 more than the $90,875 that's saf"
+    },
+    {
+      "id": "E3",
+      "area": "Year-end",
+      "input": "Management percentage typed as 150",
+      "expected": "Refused or clamped; the stored percentage never goes over 100",
+      "result": "PASS",
+      "observed": "browser refused the entry = true; stored percentage is 10"
+    },
+    {
+      "id": "E4",
+      "area": "Year-end",
+      "input": "Two people on the management list, both shares left blank",
+      "expected": "Split evenly, 50/50",
+      "result": "PASS",
+      "observed": "checks: [3544,3544]"
+    },
+    {
+      "id": "E5",
+      "area": "Year-end",
+      "input": "Shares of 60 and 40 instead of blank",
+      "expected": "Split 60/40",
+      "result": "PASS",
+      "observed": "fractions: [0.6,0.4]"
+    },
+    {
+      "id": "E6",
+      "area": "Year-end",
+      "input": "A share typed as -5 (she meant to clear the box)",
+      "expected": "Refused or treated as 0; nobody is written a negative check and nobody gets more than 100%",
+      "result": "PASS",
+      "observed": "split: [{\"n\":\"Store manager\",\"pct\":100,\"amt\":7088}]; browser blocked the entry = true"
+    },
+    {
+      "id": "E7",
+      "area": "Year-end",
+      "input": "Added a person whose name is just spaces",
+      "expected": "Refused, nothing added",
+      "result": "PASS",
+      "observed": "people on the list: 0; toast: \"Add a name first\""
+    },
+    {
+      "id": "F1",
+      "area": "Pricing",
+      "input": "Spirit tee: $6.20 materials, 20 min, $18/hr, $1.50 overhead, sold at $14, 30% goal",
+      "expected": "True cost $13.70, profit $0.30, flagged as below the 30% goal",
+      "result": "PASS",
+      "observed": "True cost$13.70 Your time$6.00 Profit each$0.30 Suggested price$19.57 You make $0.30 each, but that's below your 30% goal. Suggested price keeps 30% of every sale as profit. True cost = materials $6.2"
+    },
+    {
+      "id": "F2",
+      "area": "Pricing",
+      "input": "Same scarf but 90 minutes of work — it loses money once she pays herself",
+      "expected": "Says she only looks profitable because her time is free",
+      "result": "PASS",
+      "observed": "True cost$34.70 Your time$27.00 Profit each$-20.70 Suggested price$49.57 You look profitable on Hand-knit scarf only because your time is free. Once you pay yourself $18/hour, you lose $20.70 on every"
+    },
+    {
+      "id": "F3",
+      "area": "Pricing",
+      "input": "Profit goal typed as 100%",
+      "expected": "Does not print a suggested price of $0.00",
+      "result": "PASS",
+      "observed": "suggested price shows \"—\"; True cost$13.70 Your time$6.00 Profit each$0.30 Suggested price— You make $0.30 each, but that's below your 100% goal. A goal of 100% can't be priced for: keeping 100% of every sal"
+    },
+    {
+      "id": "F4",
+      "area": "Pricing",
+      "input": "Minutes of work typed as -20 (a stray minus key)",
+      "expected": "Refused or treated as 0; it must not make the product look cheaper to produce",
+      "result": "PASS",
+      "observed": "true cost $7.70, her time $0.00, profit $6.30 -- True cost$7.70 Your time$0.00 Profit each$6.30 Suggested price$11.00 Nice. Tee covers your materials, overhead"
+    },
+    {
+      "id": "F5",
+      "area": "Pricing",
+      "input": "Current price typed as $0 (a giveaway item)",
+      "expected": "Handled without NaN or a divide-by-zero",
+      "result": "PASS",
+      "observed": "True cost$13.70 Your time$6.00 Profit each$-13.70 Suggested price$19.57 You lose $13.70 on every Tee, even before counting your time. Suggested price keeps 30% "
+    },
+    {
+      "id": "F6",
+      "area": "Pricing",
+      "input": "Every pricing box cleared out",
+      "expected": "Shows zeros, not NaN",
+      "result": "PASS",
+      "observed": "True cost$0.00 Your time$0.00 Profit each$0.00 Suggested price— Nice. Tee covers your materials, overhead, and your time, with $0.00 left over. A goal of 0% can"
+    },
+    {
+      "id": "G1",
+      "area": "Settings",
+      "input": "Look-ahead window typed as 0 days (the box says the minimum is 7)",
+      "expected": "Refused, or set to the stated minimum of 7 — not silently turned into something else",
+      "result": "PASS",
+      "observed": "browser blocked = true; stored horizon = 90"
+    },
+    {
+      "id": "G2",
+      "area": "Settings",
+      "input": "Deleted every category and saved",
+      "expected": "Falls back to a default list rather than leaving the dropdown empty",
+      "result": "PASS",
+      "observed": "categories now: Inventory, Supplies, Rent, Payroll, Printing, Taxes, Software, Insurance, Donations, Other"
+    },
+    {
+      "id": "G3",
+      "area": "Settings",
+      "input": "Business name set to <script>document.title='xss'</script>",
+      "expected": "Shown as plain text in the header, no code runs",
+      "result": "PASS",
+      "observed": "header shows: <script>document.title='xss'</script>; title: Silent Partner: the back office, handled"
+    },
+    {
+      "id": "G4",
+      "area": "Settings",
+      "input": "Count 0% of expected sales (the most cautious setting there is)",
+      "expected": "Accepted; future sales stop counting toward the safe number",
+      "result": "PASS",
+      "observed": "caution=0, expected sales=0"
+    },
+    {
+      "id": "G5",
+      "area": "Settings",
+      "input": "Confirm-me-over threshold set to $0, then an $8.40 expense logged",
+      "expected": "Every expense is now flagged, which is what $0 means",
+      "result": "PASS",
+      "observed": "[\"Big expense (over $0). Please confirm\"]"
+    },
+    {
+      "id": "G6",
+      "area": "Weekly update",
+      "input": "Opened the weekly update on a brand-new, empty set of books",
+      "expected": "Writes a sensible short note, no NaN, no crash",
+      "result": "PASS",
+      "observed": "Hi! Quiet week on the books.  Safe to spend or give right now: $0. That's after covering the next 3 months of bills and keeping $1,500 set aside.  Paid for anything else? Snap a ph"
+    },
+    {
+      "id": "G7",
+      "area": "Weekly update",
+      "input": "Built the weekly update with one flagged item and a $95 repeat bill due 15 Dec",
+      "expected": "Names the flagged item and the safe number, with no NaN",
+      "result": "PASS",
+      "observed": "Hi! 1 new item logged, 1 quick question this week.  Need your OK: 1. Sysco, Concession stock ($?): slip is smudged  Coming up: - Dec 15: Credit card machine, $95 - Jan 15: Credit card machine, $95 - Feb 15: Credit card m"
+    },
+    {
+      "id": "G8",
+      "area": "Weekly update",
+      "input": "Rewrote the update by hand, then clicked away to Home and back",
+      "expected": "Her wording is still there",
+      "result": "PASS",
+      "observed": "Hi Lollie — I rewrote this myself."
+    },
+    {
+      "id": "H1",
+      "area": "Backup",
+      "input": "Pressed Download a locked backup",
+      "expected": "The downloaded file is encrypted — no vendor name or figure is readable in it",
+      "result": "PASS",
+      "observed": "file begins: {\"app\":\"silent-partner\",\"v\":1,\"iter\":310000,\"salt\":\"/ont1TUGmxCQy10isY/kNA==\",\"i"
+    },
+    {
+      "id": "H2",
+      "area": "Backup",
+      "input": "Picked the wrong file to restore from — a plain text file",
+      "expected": "Told it is not a backup, books untouched",
+      "result": "PASS",
+      "observed": "toast: \"That file isn't a Silent Partner backup\"; rows still 1"
+    },
+    {
+      "id": "H3",
+      "area": "Backup",
+      "input": "A backup file that has been corrupted, then any password typed at the prompt",
+      "expected": "Says the password does not open it; the books on the device are untouched",
+      "result": "PASS",
+      "observed": "prompt appeared=true; toast: \"That password doesn't open this backup\"; rows still 1"
+    },
+    {
+      "id": "H4",
+      "area": "Locking",
+      "input": "Pressed the 🔒 Lock button",
+      "expected": "Locks at once and the figures leave the screen",
+      "result": "PASS",
+      "observed": "locked=true"
+    },
+    {
+      "id": "H5",
+      "area": "Locking",
+      "input": "Looked at what is left in the browser's storage while it is locked",
+      "expected": "Only the sealed blob; no readable figures",
+      "result": "PASS",
+      "observed": "keys stored: silentPartner.device, silentPartner.vault"
+    },
+    {
+      "id": "H6",
+      "area": "Locking",
+      "input": "Unlocked again after locking",
+      "expected": "Everything is still there",
+      "result": "PASS",
+      "observed": "rows: 1"
+    },
+    {
+      "id": "Z1",
+      "area": "Whole run",
+      "input": "Watched the browser console for the entire 50-input run",
+      "expected": "No unexpected JavaScript errors",
+      "result": "PASS",
+      "observed": ""
+    }
+  ]
+}

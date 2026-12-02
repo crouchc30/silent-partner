@@ -112,6 +112,19 @@ node tools/guide-check.mjs       # 22 checks: every page shows, every picture lo
 The pictures use example figures that exist only inside `tools/guide-shots.mjs` and are labelled
 as examples wherever they appear. Nothing invented is ever written into the site itself.
 
+## Breaking it on purpose
+
+`tools/stress-test.mjs` types 66 deliberately awkward but entirely realistic things into
+the real forms in a real browser — an invoice amount with a comma in it, a Square export
+with US dates, a bank balance with the wrong year, a bill due on the 31st — and checks each
+one against what a reasonable person would expect. It found twelve things; ten were fixed
+and two were left alone on purpose. The run, the failures and the reasoning are written up in
+**[mastery-break-it-on-purpose.md](mastery-break-it-on-purpose.md)**.
+
+```
+node tools/stress-test.mjs --label after
+```
+
 ## How to open it
 
 Download or clone this repository and open `index.html` in Chrome, Safari, Edge, or Firefox.
@@ -154,6 +167,8 @@ will open.
 | `tools/sync-roundtrip.mjs` | Two devices against a stand-in GitHub, 17 cases |
 | `tools/browser-check.mjs` | Drives the real page in headless Chrome, 27 cases |
 | `tools/guide-check.mjs` | Checks the walkthrough: every page, every picture, 22 cases |
+| `tools/stress-test.mjs` | 66 real inputs typed into the real forms, on purpose awkward ones |
+| `mastery-break-it-on-purpose.md` | What those 66 inputs found, before and after fixing it |
 | `tools/build-guide.py` | Builds `guide.html`. The wording lives here, not in the HTML |
 | `tools/guide-shots.mjs` | Photographs the real site into `guide/img/` |
 | `SETUP-SYNC.md` | How to set up saving to GitHub, and how to tell it worked |

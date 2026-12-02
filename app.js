@@ -31,10 +31,16 @@ function parseISO(s) {
 }
 function toISO(dt) { return dt.toISOString().slice(0, 10); }
 function addDays(s, n) { const d = parseISO(s); d.setUTCDate(d.getUTCDate() + n); return toISO(d); }
+// n months on from s, keeping the day of the month. A bill due on the 31st falls on the 31st
+// every month that has one and on the last day of the months that don't -- which is how rent and
+// card-machine fees are actually charged. Always measured from the original date, so February
+// never drags the rest of the year back with it.
 function addMonths(s, n) {
   const d = parseISO(s);
   const m = d.getUTCMonth() + n;
-  return toISO(new Date(Date.UTC(d.getUTCFullYear() + Math.floor(m / 12), ((m % 12) + 12) % 12, Math.min(d.getUTCDate(), 28))));
+  const y = d.getUTCFullYear() + Math.floor(m / 12), mm = ((m % 12) + 12) % 12;
+  const lastDay = new Date(Date.UTC(y, mm + 1, 0)).getUTCDate();
+  return toISO(new Date(Date.UTC(y, mm, Math.min(d.getUTCDate(), lastDay))));
 }
 function daysBetween(a, b) { return Math.round((parseISO(b) - parseISO(a)) / 86400000); }
 function nice(s) {
@@ -213,8 +219,11 @@ function flagsFor(row) {
     if (missing.length) out.push("Missing " + missing.join(", "));
   }
   if (row.date && hasAmount(row)) {
+    // Fall back to the raw name when there are no letters or digits to normalise, so two
+    // different emoji aren't both reduced to "" and read as the same shop.
+    const vkey = v => normVendor(v) || String(v || "").trim();
     const dup = state.ledger.find(o => o.id < row.id && o.date && hasAmount(o)
-      && normVendor(o.vendor) === normVendor(row.vendor)
+      && vkey(o.vendor) === vkey(row.vendor)
       && Math.abs(o.amount - row.amount) < 0.01
       && Math.abs(daysBetween(o.date, row.date)) <= s.dupDays);
     if (dup) out.push(`Possible duplicate of #${dup.id} (same place, same amount, ${nice(dup.date)})`);
@@ -227,12 +236,19 @@ function flaggedRows() { return state.ledger.filter(r => flagsFor(r).length); }
 // ---------- the forecast: the ONLY place money math happens ----------
 function occurrences(item, start, end) {
   const out = [];
-  let due = item.due;
-  let guard = 0;
-  while (due && due <= end && guard++ < 500) {
+  if (!item.due) return out;
+  const step = STEP_MONTHS[item.freq];
+  // A bill that happens once doesn't roll forward, so if its date has gone by it is simply
+  // overdue. Still owed, so it still counts; dropping it was how a $150 licence fee could go
+  // missing from the forecast the day after it was due.
+  if (!step) {
+    if (item.due <= end) out.push(item.due);
+    return out;
+  }
+  for (let k = 0, guard = 0; guard++ < 2000; k++) {
+    const due = addMonths(item.due, step * k);
+    if (due > end) break;
     if (due >= start) out.push(due);
-    if (!STEP_MONTHS[item.freq]) break;
-    due = addMonths(due, STEP_MONTHS[item.freq]);
   }
   return out;
 }
@@ -242,6 +258,7 @@ function forecast(asOf = todayISO(), proposed = null) {
   const horizon = Number(s.horizon);
   const end = addDays(asOf, horizon);
 
+  const future = state.cash.filter(c => c.date > asOf);
   const snaps = state.cash.filter(c => c.date <= asOf).sort((a, b) => a.date.localeCompare(b.date));
   const snap = snaps[snaps.length - 1] || null;
   const cash = snap ? Number(snap.balance) : 0;
@@ -269,7 +286,7 @@ function forecast(asOf = todayISO(), proposed = null) {
   const safeRaw = cash - paidSinceTotal + expectedSales - unpaidTotal - upcomingTotal - reserve;
 
   const result = {
-    asOf, end, horizon, cash, snapDate, paidSince, paidSinceTotal, weeklyAvg, expectedSales,
+    asOf, end, horizon, cash, snapDate, futureSnaps: future, paidSince, paidSinceTotal, weeklyAvg, expectedSales,
     weeksOfSales: recentSales.length, unpaid, unpaidTotal, upcoming, upcomingTotal, reserve,
     safeRaw, safe: Math.max(safeRaw, 0), uncounted,
   };
@@ -326,6 +343,7 @@ function breakdownHTML(f) {
   if (f.safeRaw < 0) html += `<div class="callout bad">Heads up: your known bills are ${money(-f.safeRaw)} more than you can cover while keeping your cushion. Nothing is safe to spend right now.</div>`;
   if (f.uncounted.length) html += `<div class="callout warn">${f.uncounted.length} item${f.uncounted.length > 1 ? "s aren't" : " isn't"} counted yet because the amount or paid/unpaid is missing. Fix ${f.uncounted.length > 1 ? "them" : "it"} under "Needs your OK."</div>`;
   if (!f.snapDate) html += `<div class="callout warn">Add your bank balance under "Bills &amp; sales" to get a real number.</div>`;
+  if (f.futureSnaps.length) html += `<div class="callout warn">${f.futureSnaps.length === 1 ? "A bank balance is" : f.futureSnaps.length + " bank balances are"} dated in the future (${f.futureSnaps.map(c => nice(c.date)).join(", ")}), so ${f.futureSnaps.length === 1 ? "it isn't" : "they aren't"} being counted. Check the year under "Bills &amp; sales."</div>`;
   return html;
 }
 
@@ -357,6 +375,10 @@ function renderHome() {
 }
 
 function renderAfford(amount, what) {
+  if (!(amount > 0)) {
+    $("#affordResult").innerHTML = `<div class="callout warn">Type the amount you're thinking about and I'll check it against your bills.</div>`;
+    return;
+  }
   const f = forecast(todayISO(), amount);
   const label = what ? esc(what) : "this";
   const biggest = billsAhead(f).filter(b => b.due && b.due >= todayISO()).sort((a, b) => b.amount - a.amount).slice(0, 3)
@@ -596,13 +618,16 @@ function countWords() {
 }
 
 function renderPricing() {
-  const v = id => Number($(id).value) || 0;
+  // Nothing here can sensibly be below zero. A stray minus in "minutes of work" used to subtract
+  // her own labour from the cost and report a loss-making item as a good one.
+  const v = id => Math.max(0, Number($(id).value) || 0);
   const mat = v("#prMat"), mins = v("#prMin"), wage = v("#prWage"), over = v("#prOver"), price = v("#prPrice"), target = v("#prTarget");
   const labor = (mins / 60) * wage;
   const cost = mat + labor + over;
   const profit = price - cost;
   const margin = price > 0 ? (profit / price) * 100 : 0;
-  const suggested = target < 100 ? cost / (1 - target / 100) : 0;
+  // A margin of 100% means the item costs nothing to make, so there is no price that reaches it.
+  const suggested = target > 0 && target < 100 ? cost / (1 - target / 100) : null;
   const withoutYou = price - mat - over;
   const name = esc($("#prName").value || "this item");
 
@@ -617,9 +642,11 @@ function renderPricing() {
       <div class="stat"><div class="k">True cost</div><div class="v">${cents(cost)}</div></div>
       <div class="stat"><div class="k">Your time</div><div class="v">${cents(labor)}</div></div>
       <div class="stat"><div class="k">Profit each</div><div class="v ${profit < 0 ? "minus" : "plus"}">${cents(profit)}</div></div>
-      <div class="stat"><div class="k">Suggested price</div><div class="v">${cents(suggested)}</div></div>
+      <div class="stat"><div class="k">Suggested price</div><div class="v">${suggested === null ? "&mdash;" : cents(suggested)}</div></div>
     </div>${call}
-    <p class="muted" style="margin-top:12px">Suggested price keeps ${target}% of every sale as profit. True cost = materials ${cents(mat)} + your time ${cents(labor)} + overhead ${cents(over)}.</p>`;
+    <p class="muted" style="margin-top:12px">${suggested === null
+      ? `A goal of ${target}% can't be priced for: keeping ${target}% of every sale as profit would mean the item costs nothing to make. Try a goal under 100%.`
+      : `Suggested price keeps ${target}% of every sale as profit.`} True cost = materials ${cents(mat)} + your time ${cents(labor)} + overhead ${cents(over)}.</p>`;
 }
 
 function renderSettings() {
@@ -690,6 +717,7 @@ function rememberedCategory(vendor) {
 
 // ---------- CSV ----------
 function parseCSV(text) {
+  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1); // Excel's byte-order mark
   const rows = []; let row = []; let cell = ""; let q = false;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
@@ -705,7 +733,9 @@ function parseCSV(text) {
     } else cell += c;
   }
   if (cell || row.length) { row.push(cell); rows.push(row); }
-  const head = (rows.shift() || []).map(h => h.trim().toLowerCase());
+  // Square writes "Week Ending", Clover writes "Net Sales", Excel writes "Net Sales ". Fold them
+  // all down to the same shape so the column names the importer looks for actually match.
+  const head = (rows.shift() || []).map(h => h.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""));
   return rows.filter(r => r.some(c => c.trim())).map(r => Object.fromEntries(head.map((h, i) => [h, (r[i] || "").trim()])));
 }
 function csvCell(v) { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }
@@ -721,6 +751,20 @@ function readFile(input, cb) {
   const fr = new FileReader();
   fr.onload = () => { cb(fr.result); input.value = ""; };
   fr.readAsText(file);
+}
+// POS exports almost never use ISO dates. Accept the two forms Square, Clover and Excel produce
+// alongside it, and leave anything else alone so it can be reported as skipped rather than guessed.
+function csvDate(s) {
+  const t = String(s || "").trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(t)) return t;
+  const us = t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2}|\d{4})$/);
+  if (us) {
+    const [, m, d, y] = us;
+    const yyyy = y.length === 2 ? String(2000 + Number(y)) : y;
+    const iso = `${yyyy}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+    return parseISO(iso) ? iso : "";
+  }
+  return "";
 }
 const pick = (o, ...keys) => { for (const k of keys) if (o[k] !== undefined && o[k] !== "") return o[k]; return ""; };
 const num = s => { const n = parseFloat(String(s).replace(/[$,]/g, "")); return isNaN(n) ? null : n; };
@@ -802,9 +846,16 @@ $("#exCancel").addEventListener("click", resetExpenseForm);
 $("#expenseForm").addEventListener("submit", e => {
   e.preventDefault();
   const id = Number($("#exId").value) || null;
+  // The amount box takes text, so "$1,250.00" off an invoice arrives intact instead of being
+  // emptied by the browser the moment a comma is typed. Anything unreadable is refused out loud
+  // rather than saved as a blank.
+  const typedAmount = $("#exAmount").value.trim();
+  const amount = num(typedAmount);
+  if (typedAmount && amount === null) return toast(`I couldn't read "${typedAmount}" as an amount. Try 1250 or 1250.00`);
+  if (amount !== null && amount < 0) return toast("Amounts can't be negative. Log a refund on its own line and say so in the note.");
   const row = {
     date: $("#exDate").value, vendor: $("#exVendor").value.trim(), desc: $("#exDesc").value.trim(),
-    cat: $("#exCat").value, amount: num($("#exAmount").value), status: $("#exStatus").value,
+    cat: $("#exCat").value, amount, status: $("#exStatus").value,
     due: $("#exStatus").value === "unpaid" ? $("#exDue").value : "", note: $("#exNote").value.trim(),
   };
   if (!row.vendor && !row.desc && row.amount === null) return toast("Add at least who was paid, what it was, or an amount");
@@ -849,15 +900,19 @@ $("#salesForm").addEventListener("submit", e => {
   save(); e.target.reset(); renderAll(); toast("Sales saved");
 });
 $("#salesCsv").addEventListener("change", e => readFile(e.target, text => {
-  let n = 0;
+  let n = 0, skipped = 0;
   parseCSV(text).forEach(r => {
-    const week = pick(r, "week_ending", "week", "date");
+    const week = csvDate(pick(r, "week_ending", "week", "date"));
     let net = num(pick(r, "net_sales", "net", "sales", "total"));
     if (net === null && pick(r, "gross_sales")) net = (num(r.gross_sales) || 0) - (num(r.refunds) || 0);
-    if (!parseISO(week) || net === null) return;
+    if (!week || net === null) { skipped++; return; }
     state.sales = state.sales.filter(s => s.week !== week).concat(stamp({ week, net })); n++;
   });
-  save(); renderAll(); toast(`Imported ${n} week${n === 1 ? "" : "s"} of sales`);
+  save(); renderAll();
+  // Say what did not come in. "Imported 0 weeks" on its own left no way to tell a wrong file
+  // from a file the importer simply could not read.
+  toast(`Imported ${n} week${n === 1 ? "" : "s"} of sales` +
+    (skipped ? `. ${skipped} row${skipped === 1 ? "" : "s"} skipped: no date I could read, or no sales figure` : ""));
 }));
 $("#recForm").addEventListener("submit", e => {
   e.preventDefault();

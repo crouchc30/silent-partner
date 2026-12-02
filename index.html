@@ -98,7 +98,7 @@
         <p class="muted">A donation, a big order, a new hire, paying yourself a bonus. Ask it here before you promise anyone.</p>
         <form id="affordForm" class="row-form">
           <label>How much?
-            <input type="number" id="affordAmount" min="0" step="1" placeholder="8000" required>
+            <input type="number" id="affordAmount" min="0" step="0.01" placeholder="8000" required>
           </label>
           <label>What for?
             <input type="text" id="affordWhat" placeholder="Gift to the Sports Club">
@@ -164,7 +164,7 @@
           <label>Who was paid? <input type="text" id="exVendor" list="vendorList" placeholder="Store or supplier"></label>
           <label class="span2">What was it? <input type="text" id="exDesc" placeholder="Homecoming tees (200)"></label>
           <label>Category <select id="exCat"></select></label>
-          <label>Amount ($) <input type="number" id="exAmount" step="0.01" min="0" placeholder="0.00"></label>
+          <label>Amount ($) <input type="text" id="exAmount" inputmode="decimal" placeholder="0.00"></label>
           <label>Paid yet?
             <select id="exStatus">
               <option value="paid">Paid</option>
@@ -279,12 +279,12 @@
         <p class="muted">Most owners forget to count their own time. This counts it.</p>
         <form id="priceForm" class="form-grid">
           <label class="span2">Product <input type="text" id="prName" value="Custom spirit tee"></label>
-          <label>Materials per item ($) <input type="number" id="prMat" step="0.01" value="6.20"></label>
-          <label>Minutes of work per item <input type="number" id="prMin" step="1" value="20"></label>
-          <label>What your time is worth ($/hour) <input type="number" id="prWage" step="0.5" value="18"></label>
-          <label>Overhead per item ($) <input type="number" id="prOver" step="0.01" value="1.50">
+          <label>Materials per item ($) <input type="number" id="prMat" step="0.01" min="0" value="6.20"></label>
+          <label>Minutes of work per item <input type="number" id="prMin" step="1" min="0" value="20"></label>
+          <label>What your time is worth ($/hour) <input type="number" id="prWage" step="0.5" min="0" value="18"></label>
+          <label>Overhead per item ($) <input type="number" id="prOver" step="0.01" min="0" value="1.50">
             <span class="hint">Rent, fees, and packaging, spread over each item.</span></label>
-          <label>Your current price ($) <input type="number" id="prPrice" step="0.01" value="14"></label>
+          <label>Your current price ($) <input type="number" id="prPrice" step="0.01" min="0" value="14"></label>
           <label>Profit you want (%) <input type="number" id="prTarget" step="1" value="30"></label>
         </form>
         <div id="priceResult"></div>
