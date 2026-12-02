@@ -1,6 +1,6 @@
 # Silent Partner
 
-A free, private back-office helper for small businesses. It keeps track of money all year so
+A private back-office helper for small businesses. It keeps track of money all year so
 decisions like "how much can we give or spend?" take minutes instead of a week.
 
 Built for ENT 1000 (Washington and Lee, Fall 2026) by Jillian Gangaram, with Caitlyn Crouch and
